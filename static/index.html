@@ -192,8 +192,8 @@ function render() {
   $('home').classList.add('hide'); $('game').classList.remove('hide');
   const me = S.players.find(p => p.id === S.you), isHost = S.host === S.you, ph = S.phase;
   const killer = S.players.find(p => p.id === S.killer);
-  if (ph === 'spin' && S.spin_seq !== animSeq) { spinWheel(); animSeq = S.spin_seq; }
-  if (ph === 'spin' && animSeq === 0) animSeq = S.spin_seq;
+  const startSpin = ph === 'spin' && S.spin_seq !== animSeq;
+  if (startSpin) wheelDone = false;
   $('roomcode').textContent = S.code;
   const kb = $('killerbadge');
   kb.classList.toggle('hide', !killer || ph === 'spin');
@@ -216,6 +216,7 @@ function render() {
 
   // sections
   for (const x of PHASES) $('s-' + x).classList.toggle('hide', x !== ph);
+  if (startSpin) { spinWheel(); animSeq = S.spin_seq; }  // after section is visible, else CSS transition won't run
   $('outbanner').classList.toggle('hide', me.alive);
   $('promptbox').classList.toggle('hide', !['lobby', 'spin', 'prompts'].includes(ph));
   $('mine').textContent = S.mine.length;
