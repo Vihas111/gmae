@@ -2,300 +2,805 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#110e16">
+<meta name="description" content="Killer: a party word game. One player is the killer. Don't think alike.">
 <title>Killer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23e5384f'/%3E%3Ctext x='16' y='22' font-size='17' font-family='sans-serif' font-weight='900' text-anchor='middle' fill='%23fff'%3EK%3C/text%3E%3C/svg%3E">
 <style>
-  :root { --bg:#14111a; --card:#201b2b; --fg:#eee8f5; --mut:#9a90ad; --red:#e5384f; --ok:#3ecf8e; }
-  * { box-sizing:border-box; }
-  body { margin:0; font:16px system-ui,sans-serif; background:var(--bg); color:var(--fg); }
-  main { max-width:720px; margin:0 auto; padding:16px; }
-  h1 { color:var(--red); letter-spacing:2px; margin:8px 0; }
-  .card { background:var(--card); border-radius:12px; padding:16px; margin:12px 0; }
-  .hide { display:none !important; }
-  input { width:100%; padding:10px; margin:6px 0; border-radius:8px; border:1px solid #3a3350; background:#14111a; color:var(--fg); font-size:16px; }
-  button { padding:10px 16px; border:0; border-radius:8px; background:var(--red); color:#fff; font-size:16px; cursor:pointer; margin:4px 4px 4px 0; }
-  button.alt { background:#3a3350; }
-  button.sel { outline:3px solid var(--ok); }
-  button:disabled { opacity:.4; cursor:default; }
-  ul { list-style:none; padding:0; margin:0; }
-  li { padding:6px 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
-  .tag { font-size:12px; padding:2px 8px; border-radius:99px; background:#3a3350; color:var(--mut); }
-  .tag.k { background:var(--red); color:#fff; } .tag.ok { background:var(--ok); color:#000; }
-  .out { text-decoration:line-through; opacity:.55; }
-  .word { font-weight:700; color:var(--ok); }
-  .mut { color:var(--mut); }
-  #err { color:#ff8a98; min-height:1.3em; }
-  #wheelbox { position:relative; width:280px; height:280px; margin:20px auto; }
-  #wheel { width:100%; height:100%; border-radius:50%; position:relative; border:4px solid #fff; }
-  #wheel span { position:absolute; left:50%; top:50%; width:0; height:0; }
-  #wheel b { position:absolute; left:-50px; width:100px; top:-125px; text-align:center; font-size:14px; text-shadow:0 0 3px #000,0 0 3px #000; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
-  #pointer { position:absolute; left:50%; top:-14px; margin-left:-12px; border:12px solid transparent; border-top:24px solid #fff; z-index:2; }
-  select { padding:10px; border-radius:8px; border:1px solid #3a3350; background:#14111a; color:var(--fg); font-size:16px; }
-  iframe { width:100%; aspect-ratio:16/9; border:0; border-radius:8px; }
-  .big { font-size:20px; }
+  :root {
+    --bg: #110e16; --bg2: #1a1522; --card: #1f1929; --card2: #282133; --line: #362d45;
+    --fg: #f1ecf7; --mut: #a196b4; --dim: #6f6580;
+    --red: #e5384f; --red2: #ff5a70; --redbg: rgba(229,56,79,.14);
+    --ok: #3ecf8e; --okbg: rgba(62,207,142,.14); --warn: #f5b74a;
+    --radius: 14px; --shadow: 0 10px 30px rgba(0,0,0,.35);
+    --ws: min(80vw, 320px);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--fg);
+    font: 16px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: radial-gradient(1200px 600px at 50% -200px, #2a1622 0%, transparent 70%), var(--bg);
+  }
+  main { max-width: 980px; margin: 0 auto; padding: 12px 16px calc(32px + env(safe-area-inset-bottom)); }
+  .hide { display: none !important; }
+  h1, h2, h3 { margin: 0; line-height: 1.2; }
+  h2 { font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
+  p { margin: 8px 0; }
+  .mut { color: var(--mut); }
+  .small { font-size: 14px; }
+  .center { text-align: center; }
+
+  /* top bar */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0 10px; flex-wrap: wrap; }
+  .brand { font-size: 28px; font-weight: 900; letter-spacing: .18em; color: var(--red); text-shadow: 0 0 24px rgba(229,56,79,.45); }
+  .brand small { display: block; font-size: 11px; letter-spacing: .3em; color: var(--mut); text-shadow: none; font-weight: 600; }
+  .roombar { display: flex; gap: 8px; align-items: center; }
+  .codepill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; margin: 0;
+    background: var(--card2); color: var(--fg); border: 1px solid var(--line); border-radius: 999px;
+    font: 800 18px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .2em;
+  }
+  .codepill:hover { border-color: var(--mut); background: var(--card2); }
+  .codepill svg { width: 16px; height: 16px; opacity: .7; }
+
+  /* cards */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); }
+  .stack > * + * { margin-top: 14px; }
+  .enter { animation: enter .35s ease both; }
+  @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+
+  /* forms */
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--mut); margin-bottom: 6px; }
+  input, textarea {
+    width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--fg); font: inherit; font-size: 16px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  textarea { resize: vertical; min-height: 48px; }
+  input:focus, textarea:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 3px var(--redbg); }
+  input:disabled { opacity: .6; }
+  .row { display: flex; gap: 8px; align-items: stretch; }
+  .row > input, .row > textarea { flex: 1; min-width: 0; }
+
+  button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 18px; border: 0; border-radius: 10px; background: var(--red); color: #fff;
+    font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap;
+    transition: transform .08s ease, background .15s, opacity .15s, box-shadow .15s;
+  }
+  button:hover { background: var(--red2); }
+  button:active:not(:disabled) { transform: scale(.97); }
+  button:focus-visible, summary:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  button.alt { background: var(--card2); color: var(--fg); border: 1px solid var(--line); }
+  button.alt:hover { background: #342b42; }
+  button.ghost { background: transparent; color: var(--mut); border: 1px solid var(--line); }
+  button.ghost:hover { color: var(--fg); border-color: var(--mut); background: transparent; }
+  button.sm { padding: 8px 12px; font-size: 14px; }
+  button.block { width: 100%; }
+  button.big { padding: 16px 22px; font-size: 18px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+  /* home */
+  .home { max-width: 460px; margin: 6vh auto 0; }
+  .tagline { font-size: 18px; color: var(--mut); margin: 0 0 18px; }
+  .tagline b { color: var(--fg); }
+  .divider { display: flex; align-items: center; gap: 12px; color: var(--dim); font-size: 13px; margin: 18px 0; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .codeinput { text-transform: uppercase; font: 800 20px/1 ui-monospace, Menlo, monospace; letter-spacing: .4em; text-align: center; }
+  .codeinput::placeholder { letter-spacing: .1em; font-weight: 500; font-size: 16px; }
+  details.howto { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px; }
+  details.howto summary { cursor: pointer; color: var(--mut); font-weight: 600; border-radius: 6px; }
+  details.howto ol { padding-left: 20px; margin: 10px 0 0; color: var(--mut); }
+  details.howto li { margin: 6px 0; }
+  details.howto li b { color: var(--fg); }
+
+  /* progress bar */
+  .phasebar { display: flex; gap: 4px; margin: 4px 0 14px; padding: 0; }
+  .phasebar li { flex: 1; list-style: none; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); text-align: center; }
+  .phasebar li::before { content: ""; display: block; height: 4px; border-radius: 4px; background: var(--line); margin-bottom: 6px; transition: background .3s; }
+  .phasebar li.done { color: var(--mut); }
+  .phasebar li.done::before { background: #6b3341; }
+  .phasebar li.now { color: var(--fg); }
+  .phasebar li.now::before { background: var(--red); box-shadow: 0 0 10px rgba(229,56,79,.6); }
+
+  /* layout */
+  .layout { display: grid; gap: 14px; grid-template-columns: 1fr; }
+  .stage { display: grid; gap: 14px; align-content: start; min-width: 0; }
+  @media (min-width: 820px) {
+    .layout { grid-template-columns: 290px 1fr; align-items: start; }
+    .players { position: sticky; top: 12px; }
+  }
+  @media (max-width: 819px) { .players { order: 2; } }
+
+  /* players */
+  .players header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .players h3 { font-size: 15px; text-transform: uppercase; letter-spacing: .1em; color: var(--mut); }
+  .plist { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .pl { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--bg2); border: 1px solid transparent; transition: opacity .3s, border-color .3s; }
+  .pl.me { border-color: var(--line); }
+  .pl.killer { border-color: rgba(229,56,79,.55); background: linear-gradient(90deg, var(--redbg), var(--bg2)); }
+  .pl.out { opacity: .5; }
+  .pl.out .pname { text-decoration: line-through; }
+  .pl.offline .av { filter: grayscale(1); opacity: .6; }
+  .av { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 15px; color: #fff;
+        background: hsl(var(--h) 60% 42%); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2); position: relative; }
+  .av .crown { position: absolute; top: -9px; right: -6px; font-size: 13px; filter: drop-shadow(0 1px 1px #000); }
+  .pmain { flex: 1; min-width: 0; }
+  .pname { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+  .pname small { color: var(--mut); font-weight: 500; }
+  .tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+  .tag { font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 99px; background: var(--card2); color: var(--mut); }
+  .tag.k { background: var(--red); color: #fff; }
+  .tag.ok { background: var(--okbg); color: var(--ok); }
+  .tag.off { background: rgba(245,183,74,.12); color: var(--warn); }
+  .pword { font-weight: 800; color: var(--ok); max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pl.killer .pword { color: var(--red2); }
+
+  /* banners */
+  .banner { padding: 12px 16px; border-radius: var(--radius); font-weight: 600; }
+  .banner.out { background: rgba(245,183,74,.1); color: var(--warn); border: 1px solid rgba(245,183,74,.3); }
+  .banner.role { background: var(--redbg); border: 1px solid rgba(229,56,79,.45); color: var(--fg); }
+  .banner.role b { color: var(--red2); }
+
+  /* lobby */
+  .bignum { font-size: 44px; font-weight: 900; line-height: 1; }
+  .bignum small { font-size: 18px; color: var(--mut); font-weight: 600; }
+  .stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .stepper button { border-radius: 0; background: var(--card2); padding: 10px 14px; font-size: 18px; line-height: 1; color: var(--fg); }
+  .stepper button:hover { background: #342b42; }
+  .stepper input { width: 64px; border: 0; border-radius: 0; text-align: center; font-weight: 800; padding: 10px 4px; -moz-appearance: textfield; appearance: textfield; }
+  .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; }
+  .setting { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
+
+  /* wheel */
+  .wheelbox { position: relative; width: var(--ws); height: var(--ws); margin: 24px auto 6px; }
+  .wheel { width: 100%; height: 100%; border-radius: 50%; position: relative; border: 5px solid #fff;
+           box-shadow: 0 0 0 6px rgba(255,255,255,.06), 0 18px 50px rgba(0,0,0,.55), inset 0 0 30px rgba(0,0,0,.35); }
+  .wheel span { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+  .wheel b { position: absolute; top: -.65em; left: calc(var(--ws) * .1); width: calc(var(--ws) * .34); text-align: right; font-size: var(--fs, 14px);
+             font-weight: 800; text-shadow: 0 1px 3px rgba(0,0,0,.9); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.3; }
+  .hub { position: absolute; left: 50%; top: 50%; width: 16%; height: 16%; transform: translate(-50%,-50%); border-radius: 50%;
+         background: radial-gradient(circle at 35% 30%, #fff, #c9c2d4); box-shadow: 0 2px 8px rgba(0,0,0,.6); z-index: 2; }
+  .pointer { position: absolute; left: 50%; top: -18px; margin-left: -14px; border: 14px solid transparent; border-top: 28px solid #fff; z-index: 3; filter: drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+  .spinresult { min-height: 1.6em; font-size: 22px; font-weight: 800; margin: 14px 0; }
+  .spinresult.pop { animation: pop .5s cubic-bezier(.2,1.6,.4,1) both; }
+  .spinresult b { color: var(--red2); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } }
+
+  /* prompt adding */
+  .seg { display: inline-flex; padding: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }
+  .seg button { background: transparent; color: var(--mut); padding: 8px 14px; font-size: 14px; border-radius: 8px; }
+  .seg button:hover { background: transparent; color: var(--fg); }
+  .seg button[aria-pressed="true"] { background: var(--card2); color: var(--fg); }
+  .mylist { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
+  .mylist li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; background: var(--bg2); border-radius: 10px; }
+  .mylist img { width: 64px; height: 36px; object-fit: cover; border-radius: 6px; flex: none; background: var(--card2); }
+  .mylist .qicon { width: 64px; height: 36px; border-radius: 6px; flex: none; display: grid; place-items: center; background: var(--card2); color: var(--mut); font-weight: 900; font-size: 18px; }
+  .mylist span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); font-size: 14px; }
+  .mylist button { padding: 6px 10px; }
+  .count { display: inline-block; min-width: 1.6em; padding: 1px 8px; border-radius: 99px; background: var(--card2); font-weight: 800; text-align: center; color: var(--fg); }
+
+  /* prompt view */
+  .promptview iframe { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 10px; background: #000; display: block; }
+  .question { font-size: clamp(22px, 4.5vw, 32px); font-weight: 800; text-align: center; padding: 18px 6px; line-height: 1.25; margin: 0; }
+  .question:empty { display: none; }
+  .eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--red2); }
+
+  /* guess */
+  .wordinput { font-size: 22px; font-weight: 800; text-align: center; padding: 14px; }
+  .meter { height: 6px; background: var(--bg); border-radius: 6px; overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; background: var(--ok); border-radius: 6px; transition: width .4s ease; }
+  .lockedin { padding: 14px; border-radius: 10px; background: var(--okbg); color: var(--ok); font-weight: 800; text-align: center; font-size: 18px; }
+  .hint { min-height: 1.3em; font-size: 14px; color: var(--warn); margin-top: 6px !important; }
+
+  /* reveal + vote */
+  .reveal { font-size: 18px; font-weight: 700; }
+  .words { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .wcard { padding: 10px 12px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); }
+  .wcard .who { font-size: 12px; color: var(--mut); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wcard .w { font-size: 18px; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wcard.killer { border-color: var(--red); background: var(--redbg); }
+  .wcard.killer .who { color: var(--red2); }
+  .wcard.hit { opacity: .6; } .wcard.hit .w { text-decoration: line-through; }
+  .wcard.none .w { color: var(--dim); font-style: italic; font-weight: 600; }
+  .votes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .vbtn { flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 12px 14px; background: var(--card2); color: var(--fg); border: 2px solid var(--line); white-space: normal; }
+  .vbtn:hover { background: #342b42; }
+  .vbtn small { font-weight: 600; color: var(--mut); }
+  .vbtn .vw { color: var(--ok); font-weight: 800; overflow-wrap: anywhere; }
+  .vbtn.sel { border-color: var(--ok); background: var(--okbg); box-shadow: 0 0 0 3px rgba(62,207,142,.15); }
+  .vbtn.skip { align-items: center; justify-content: center; color: var(--mut); }
+
+  /* over */
+  .over { text-align: center; padding: 28px 18px; }
+  .over .trophy { font-size: 56px; line-height: 1; animation: pop .6s cubic-bezier(.2,1.6,.4,1) both; }
+  .over h2 { font-size: clamp(28px, 6vw, 40px); margin-top: 10px; }
+  .over.killer { background: linear-gradient(180deg, rgba(229,56,79,.18), var(--card) 70%); border-color: rgba(229,56,79,.5); }
+  .over.survivors { background: linear-gradient(180deg, rgba(62,207,142,.14), var(--card) 70%); border-color: rgba(62,207,142,.4); }
+
+  /* toast + connection */
+  .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+           background: #3a1720; color: #ffd6dc; border: 1px solid var(--red); padding: 12px 18px; border-radius: 12px; font-weight: 600;
+           box-shadow: var(--shadow); max-width: calc(100vw - 32px); transition: opacity .2s, transform .2s; z-index: 50; }
+  .toast.info { background: #15302a; color: #c9f6e2; border-color: var(--ok); }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .conn { text-align: center; font-size: 14px; font-weight: 600; color: var(--warn); padding: 6px; margin-bottom: 8px; border-radius: 10px; background: rgba(245,183,74,.08); }
+  .conn::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); margin-right: 8px; animation: blink 1s infinite; vertical-align: middle; }
+  @keyframes blink { 50% { opacity: .2; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
 </style>
 </head>
 <body>
 <main>
-  <h1>KILLER</h1>
-  <div id="err"></div>
+  <header class="top">
+    <div class="brand">KILLER<small>DON'T THINK ALIKE</small></div>
+    <div id="roombar" class="roombar hide">
+      <button id="copycode" class="codepill" type="button" title="Copy invite link" aria-label="Copy invite link">
+        <span id="roomcode"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+      </button>
+      <button id="leave" class="ghost sm" type="button">Leave</button>
+    </div>
+  </header>
 
-  <section id="home" class="card">
-    <input id="name" placeholder="Your name" maxlength="20">
-    <button id="create">Create room</button>
-    <hr style="border-color:#3a3350">
-    <input id="code" placeholder="Room code" maxlength="4" style="text-transform:uppercase">
-    <button id="join" class="alt">Join room</button>
+  <div id="conn" class="conn hide" role="status">Reconnecting…</div>
+
+  <section id="home" class="card home enter">
+    <p class="tagline">One of you is the <b>killer</b>. Everyone answers in one word. Match the killer and you're out.</p>
+    <form id="createform" autocomplete="off">
+      <label for="name">Your name</label>
+      <input id="name" placeholder="e.g. Priya" maxlength="20" autocomplete="nickname">
+      <button id="create" class="block big" style="margin-top:12px">Create a room</button>
+    </form>
+    <div class="divider">or join a friend's room</div>
+    <form id="joinform" class="row" autocomplete="off">
+      <input id="code" class="codeinput" placeholder="CODE" maxlength="4" aria-label="Room code" autocapitalize="characters" spellcheck="false">
+      <button id="join" class="alt">Join</button>
+    </form>
+    <details class="howto">
+      <summary>How to play</summary>
+      <ol>
+        <li>Get <b>3 or more</b> friends in a room. The host spins the wheel to pick the <b>killer</b>. Everyone knows who it is.</li>
+        <li>Everyone adds <b>YouTube links or questions</b> to the pool.</li>
+        <li>Each round, one prompt is played and everyone types <b>one word</b> about it.</li>
+        <li>Anyone whose word matches the killer's is <b>out</b>.</li>
+        <li>Then vote out anyone whose word doesn't really fit. Survivors win if they last until the rounds or prompts run out.</li>
+      </ol>
+    </details>
   </section>
 
   <div id="game" class="hide">
-    <div class="card">
-      Room <b id="roomcode" class="big"></b> <span class="mut">(share this code)</span>
-      <button id="leave" class="alt" style="float:right">Leave</button>
-      <div id="killerbadge" class="big hide"></div>
-      <ul id="players"></ul>
+    <ol id="phasebar" class="phasebar" aria-label="Game progress"></ol>
+
+    <div class="layout">
+      <aside class="card players" aria-label="Players">
+        <header><h3>Players</h3><span id="pcount" class="mut small"></span></header>
+        <ul id="players" class="plist"></ul>
+      </aside>
+
+      <div class="stage">
+        <div id="rolebanner" class="banner role hide"></div>
+        <div id="outbanner" class="banner out hide">You're out. You can keep watching, but you can't answer or vote.</div>
+
+        <section id="s-lobby" class="card stack hide">
+          <h2>Waiting for players</h2>
+          <div class="bignum"><span id="lobbycount">0</span><small> / 12 players</small></div>
+          <p id="lobbyhint" class="mut"></p>
+          <div class="setting">
+            <div><b>Rounds</b><div class="mut small">How many rounds the killer gets</div></div>
+            <div id="roundsctl" class="stepper">
+              <button type="button" id="rminus" aria-label="Fewer rounds">−</button>
+              <input id="rounds" type="number" min="1" max="50" value="5" inputmode="numeric" aria-label="Rounds">
+              <button type="button" id="rplus" aria-label="More rounds">+</button>
+            </div>
+            <b id="roundswait" class="hide" style="font-size:28px"></b>
+          </div>
+          <div class="actions">
+            <button id="spin" class="big">Spin the wheel</button>
+            <span id="lobbywait" class="mut hide">Waiting for the host to spin the wheel.</span>
+          </div>
+        </section>
+
+        <section id="s-spin" class="card hide">
+          <h2 class="center">Who's the killer?</h2>
+          <div class="wheelbox"><div class="pointer"></div><div id="wheel" class="wheel"></div><div class="hub"></div></div>
+          <p id="spinresult" class="spinresult center" aria-live="polite"></p>
+          <div class="actions" style="justify-content:center">
+            <button id="toprompts" class="hide">Continue</button>
+            <span id="spinwait" class="mut hide">Waiting for the host to continue.</span>
+          </div>
+        </section>
+
+        <section id="s-prompts" class="card stack hide">
+          <div class="eyebrow" id="roundlabel"></div>
+          <h2 id="promptshead">Get ready</h2>
+          <p id="lastresult" class="reveal hide"></p>
+          <p class="mut" id="poolinfo"></p>
+          <div class="actions">
+            <button id="startround" class="big">Start round</button>
+            <span id="promptwait" class="mut hide">Waiting for the host to start the round.</span>
+          </div>
+        </section>
+
+        <section id="promptview" class="card promptview hide">
+          <div class="eyebrow" id="pvlabel"></div>
+          <div id="promptmedia" style="margin-top:10px"></div>
+          <p id="prompttext" class="question"></p>
+        </section>
+
+        <section id="s-guess" class="card stack hide">
+          <h2>Your word</h2>
+          <form id="wordform" autocomplete="off">
+            <div id="wordwrap" class="row">
+              <input id="word" class="wordinput" placeholder="One word" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="wordhint">
+              <button id="ready">Lock in</button>
+            </div>
+            <div id="wordhint" class="hint" aria-live="polite"></div>
+          </form>
+          <div id="lockedin" class="lockedin hide">Locked in: <span id="mylocked"></span></div>
+          <div>
+            <div class="meter"><i id="guessmeter"></i></div>
+            <p id="guessnote" class="mut small"></p>
+          </div>
+          <div class="actions"><button id="forcereveal" type="button" class="ghost sm hide">Reveal now (host)</button></div>
+        </section>
+
+        <section id="s-vote" class="card stack hide">
+          <h2>The reveal</h2>
+          <p id="reveal" class="reveal"></p>
+          <div id="words" class="words"></div>
+          <h3 style="margin-top:22px">Vote out a word that doesn't fit</h3>
+          <p class="mut small" style="margin-top:4px">A player needs more than half the votes to go. You can't vote for yourself or the killer.</p>
+          <div id="votes" class="votes"></div>
+          <div>
+            <div class="meter"><i id="votemeter"></i></div>
+            <p id="votenote" class="mut small"></p>
+          </div>
+          <div class="actions"><button id="forcevote" type="button" class="ghost sm hide">Count votes now (host)</button></div>
+        </section>
+
+        <section id="s-over" class="card over hide">
+          <div class="trophy" id="trophy" aria-hidden="true"></div>
+          <h2 id="winner"></h2>
+          <p id="overlast" class="mut"></p>
+          <div id="finalwords" class="words" style="margin:18px 0; text-align:left"></div>
+          <div class="actions" style="justify-content:center">
+            <button id="restart" class="big hide">Play again</button>
+            <span id="overwait" class="mut hide">Waiting for the host to start a new game.</span>
+          </div>
+        </section>
+
+        <section id="promptbox" class="card hide">
+          <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap">
+            <h2 style="font-size:18px">Add prompts</h2>
+            <span class="mut small">Yours <span id="mine" class="count">0</span> · Pool <span id="total" class="count">0</span></span>
+          </div>
+          <p class="mut small">Only you can see your prompts until one gets played.</p>
+          <div class="seg" role="group" aria-label="Prompt type">
+            <button type="button" data-kind="yt" aria-pressed="true">YouTube link</button>
+            <button type="button" data-kind="q" aria-pressed="false">Question</button>
+          </div>
+          <form id="promptform" class="row" autocomplete="off">
+            <textarea id="prompt" rows="1" maxlength="2000" placeholder="Paste one or more YouTube links" aria-label="Prompt"></textarea>
+            <button id="addprompt" class="alt">Add</button>
+          </form>
+          <ul id="mylist" class="mylist"></ul>
+        </section>
+      </div>
     </div>
-
-    <div id="outbanner" class="card hide">You're out. Spectating: you can see everything but not guess or vote.</div>
-
-    <section id="s-lobby" class="card hide">
-      <p>Waiting for players (need 3+).</p>
-      <p>Rounds with this killer: <input id="rounds" type="number" min="1" max="50" value="5" style="width:80px"><span id="roundswait" class="mut hide"></span></p>
-      <button id="spin">Spin the wheel</button><span id="lobbywait" class="mut hide">Host spins the wheel.</span>
-    </section>
-
-    <section id="s-spin" class="card hide">
-      <div id="wheelbox"><div id="pointer"></div><div id="wheel"></div></div>
-      <p id="spinresult" class="big" style="text-align:center"></p>
-      <button id="toprompts">Continue</button>
-    </section>
-
-    <section id="promptbox" class="card hide">
-      <b>Add a YouTube link or a question</b> <span class="mut">(you added <span id="mine">0</span>, <span id="total">0</span> total). Paste several YouTube links at once if you like.</span>
-      <form id="promptform">
-      <select id="kind"><option value="yt">YouTube link</option><option value="q">Question</option></select>
-      <input id="prompt" placeholder="https://youtube.com/watch?v=..." maxlength="2000">
-      <button id="addprompt" class="alt">Add</button>
-      </form>
-      <ul id="mylist"></ul>
-    </section>
-
-    <section id="s-prompts" class="card hide">
-      <p id="lastresult" class="mut"></p>
-      <button id="startround">Start round</button><span id="promptwait" class="mut hide">Host starts the round.</span>
-    </section>
-
-    <section id="promptview" class="card hide">
-      <div id="promptmedia"></div>
-      <p id="prompttext" class="big"></p>
-    </section>
-
-    <section id="s-guess" class="card hide">
-      <form id="wordform">
-      <input id="word" placeholder="One word" maxlength="30" autocomplete="off">
-      <button id="ready">Ready</button>
-      </form>
-      <button id="forcereveal" type="button" class="alt hide">Force reveal (host)</button>
-      <p id="guessnote" class="mut"></p>
-    </section>
-
-    <section id="s-vote" class="card hide">
-      <p id="reveal" class="big"></p>
-      <p>Vote out a player whose word is not valid:</p>
-      <div id="votes"></div>
-      <button id="forcevote" class="alt hide">Force tally (host)</button>
-    </section>
-
-    <section id="s-over" class="card hide">
-      <h2 id="winner"></h2>
-      <p id="overlast" class="mut"></p>
-      <button id="restart" class="hide">Play again</button>
-    </section>
   </div>
 </main>
 
+<div id="toast" class="toast" role="alert" aria-live="assertive"></div>
+
 <script>
+'use strict';
 const $ = id => document.getElementById(id);
 const PHASES = ['lobby', 'spin', 'prompts', 'guess', 'vote', 'over'];
-const pid = sessionStorage.pid || (sessionStorage.pid = crypto.randomUUID());
-let ws, S = null, session = JSON.parse(sessionStorage.session || 'null'), saved = !!session, shownPrompt = null, animSeq = 0, wheelTimer = null, wheelDone = true;
+const STEPS = ['Lobby', 'Wheel', 'Prompts', 'Answer', 'Vote', 'End'];
+const MIN_PLAYERS = 3, MAX_PLAYERS = 12;
+const YT_RE = /(?:youtube\.com\/(?:watch\?(?:[^\s#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/;  // keep in sync with app.py
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function goHome(msg) {
-  S = session = null; saved = false; delete sessionStorage.session;
-  $('game').classList.add('hide'); $('home').classList.remove('hide'); $('err').textContent = msg;
+// crypto.randomUUID only exists on https/localhost; LAN play over plain http needs a fallback.
+function newId() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+}
+const pid = sessionStorage.pid || (sessionStorage.pid = newId());
+
+let ws, S = null, session = JSON.parse(sessionStorage.session || 'null'), saved = !!session;
+let shownPrompt = null, animSeq = 0, wheelTimer = null, wheelDone = true, lastPhase = null, toastTimer = null, kind = 'yt';
+
+// ---------- helpers ----------
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text != null && text !== '') e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+const ytId = t => { const m = t.match(YT_RE); return m && m[1]; };
+const hueOf = i => Math.round((i * 137.508 + 350) % 360);  // golden angle, so neighbours never look alike
+const initial = name => (name.trim()[0] || '?').toUpperCase();
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+function toast(msg, type) {
+  const t = $('toast');
+  t.textContent = msg; t.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
 }
 
+function goHome(msg) {
+  S = session = null; saved = false; animSeq = 0; lastPhase = null; delete sessionStorage.session;
+  $('game').classList.add('hide'); $('roombar').classList.add('hide'); $('conn').classList.add('hide');
+  $('home').classList.remove('hide'); document.title = 'Killer';
+  if (msg) toast(msg);
+}
+
+// ---------- socket ----------
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-  ws.onopen = () => { if (session) send({ type: 'join', room: session.room, name: session.name, pid }); };
+  ws.onopen = () => {
+    $('conn').classList.add('hide');
+    if (session && session.room) send({ type: 'join', room: session.room, name: session.name, pid });
+  };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.type === 'left') return goHome('');
     if (m.type === 'error') {
-      if (m.msg === 'Room not found' || m.msg === 'Game already started' || !S) return goHome(saved ? 'Room no longer exists.' : m.msg);
-      $('err').textContent = m.msg; return;
+      if (m.msg === 'Room not found' || m.msg === 'Game already started' || !S) {
+        if (S || saved) return goHome(saved ? 'That room has closed.' : m.msg);
+        session = null; return toast(m.msg);
+      }
+      return toast(m.msg);
     }
-    $('err').textContent = ''; saved = false;
+    saved = false;
     S = m; session = { room: m.code, name: session ? session.name : '' };
     sessionStorage.session = JSON.stringify(session);
     render();
   };
-  ws.onclose = () => setTimeout(connect, 1500);
+  ws.onclose = () => {
+    if (S || saved) $('conn').classList.remove('hide');
+    setTimeout(connect, 1500);
+  };
 }
-const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
+function send(o) {
+  if (ws && ws.readyState === 1) { ws.send(JSON.stringify(o)); return true; }
+  toast('Still connecting. Try again in a moment.');
+  return false;
+}
 
+// ---------- home ----------
+const params = new URLSearchParams(location.search);
+if (params.get('room')) $('code').value = params.get('room').replace(/[^a-z]/gi, '').toUpperCase().slice(0, 4);
 $('home').classList.toggle('hide', saved);  // reconnecting after refresh: skip the home flash
 $('name').value = localStorage.name || '';
-$('leave').onclick = () => { if (confirm('Leave this room?')) send({ type: 'leave' }); };
-$('create').onclick = () => {
-  const name = $('name').value.trim(); if (!name) return ($('err').textContent = 'Enter your name');
-  localStorage.name = name; session = { name }; send({ type: 'create', name, pid });
+if ($('code').value && !$('name').value) $('name').focus();
+
+function getName() {
+  const name = $('name').value.trim();
+  if (!name) { toast('Enter your name first'); $('name').focus(); }
+  return name;
+}
+$('createform').onsubmit = e => {
+  e.preventDefault();
+  const name = getName(); if (!name) return;
+  localStorage.name = name; session = { name };
+  send({ type: 'create', name, pid });
 };
-$('join').onclick = () => {
-  const name = $('name').value.trim(), room = $('code').value.trim().toUpperCase();
-  if (!name || !room) return ($('err').textContent = 'Enter name and room code');
-  localStorage.name = name; session = { room, name }; send({ type: 'join', room, name, pid });
+$('joinform').onsubmit = e => {
+  e.preventDefault();
+  const name = getName(); if (!name) return;
+  const room = $('code').value.trim().toUpperCase();
+  if (room.length !== 4) { toast('Room codes are 4 letters'); return $('code').focus(); }
+  localStorage.name = name; session = { room, name };
+  send({ type: 'join', room, name, pid });
+};
+$('code').oninput = () => { $('code').value = $('code').value.replace(/[^a-z]/gi, '').toUpperCase(); };
+
+// ---------- in-game controls ----------
+$('leave').onclick = () => { if (confirm('Leave this room?')) send({ type: 'leave' }); };
+$('copycode').onclick = async () => {
+  const link = location.origin + location.pathname + '?room=' + S.code;
+  try { await navigator.clipboard.writeText(link); toast('Invite link copied', 'info'); }
+  catch { toast('Room code: ' + S.code, 'info'); }  // clipboard API needs https
 };
 $('spin').onclick = () => send({ type: 'spin' });
 $('toprompts').onclick = () => send({ type: 'next' });
-$('kind').onchange = () => $('prompt').placeholder = $('kind').value === 'yt' ? 'https://youtube.com/watch?v=...' : 'Type a question';
-$('rounds').onchange = () => send({ type: 'set_rounds', n: parseInt($('rounds').value) });
+function setRounds(n) {
+  n = Math.min(50, Math.max(1, n || 1));
+  $('rounds').value = n; send({ type: 'set_rounds', n });
+}
+$('rounds').onchange = () => setRounds(parseInt($('rounds').value, 10));
+$('rminus').onclick = () => setRounds(S.rounds - 1);
+$('rplus').onclick = () => setRounds(S.rounds + 1);
+
+for (const b of document.querySelectorAll('.seg button')) b.onclick = () => {
+  kind = b.dataset.kind;
+  for (const x of document.querySelectorAll('.seg button')) x.setAttribute('aria-pressed', x === b);
+  $('prompt').placeholder = kind === 'yt' ? 'Paste one or more YouTube links' : 'Type a question, e.g. "Best pizza topping?"';
+  $('prompt').focus();
+};
 $('promptform').onsubmit = e => {
   e.preventDefault();
-  const t = $('prompt').value.trim(), kind = $('kind').value; if (!t) return;
-  if (kind === 'yt' && !ytId(t)) return ($('err').textContent = 'Not a valid YouTube link');
-  send({ type: 'add_prompt', text: t, kind }); $('prompt').value = '';
+  const t = $('prompt').value.trim(); if (!t) return;
+  if (kind === 'yt' && !ytId(t)) return toast("That doesn't look like a YouTube link");
+  if (send({ type: 'add_prompt', text: t, kind })) $('prompt').value = '';
+};
+$('prompt').onkeydown = e => {  // Enter adds, Shift+Enter makes a new line
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('promptform').requestSubmit(); }
 };
 $('startround').onclick = () => send({ type: 'start_round' });
-$('wordform').onsubmit = e => { e.preventDefault(); send({ type: 'word', word: $('word').value }); };
+
+$('word').oninput = () => {
+  $('wordhint').textContent = /\s/.test($('word').value.trim()) ? 'Just one word, no spaces.' : '';
+};
+$('wordform').onsubmit = e => {
+  e.preventDefault();
+  const w = $('word').value.trim();
+  if (!w) return $('word').focus();
+  if (/\s/.test(w)) return toast('One word only');
+  send({ type: 'word', word: w });
+};
 $('forcereveal').onclick = $('forcevote').onclick = () => send({ type: 'next' });
 $('restart').onclick = () => send({ type: 'restart' });
 
-function ytId(t) {
-  const m = t.match(/(?:youtube\.com\/(?:watch\?(?:[^\s#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);
-  return m && m[1];
-}
-
-function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
-
+// ---------- wheel ----------
 function buildWheel() {
   const n = S.players.length, step = 360 / n, w = $('wheel');
   w.textContent = '';
   w.style.background = 'conic-gradient(' + S.players.map((_, i) =>
-    `hsl(${i * step},65%,45%) ${i * step}deg ${(i + 1) * step}deg`).join(',') + ')';
+    `hsl(${hueOf(i)} 62% 44%) ${i * step}deg ${(i + 1) * step}deg`).join(',') + ')';
+  w.style.setProperty('--fs', (n > 8 ? 12 : n > 5 ? 14 : 16) + 'px');
   S.players.forEach((p, i) => {
-    const s = el('span'); s.style.transform = `rotate(${(i + .5) * step}deg)`;
+    const s = el('span');
+    s.style.transform = `rotate(${(i + .5) * step - 90}deg)`;  // labels run along the radius, so 12 names still fit
     s.appendChild(el('b', p.name)); w.appendChild(s);
   });
 }
 
+function showSpinResult() {
+  const killer = S.players.find(p => p.id === S.killer), r = $('spinresult');
+  r.textContent = '';
+  if (!killer) return;
+  if (killer.id === S.you) r.append('You are the ', el('b', 'KILLER'));
+  else r.append(el('b', killer.name), ' is the killer');
+  r.classList.remove('pop'); void r.offsetWidth; r.classList.add('pop');
+}
+
 function spinWheel() {
-  const w = $('wheel'), idx = S.players.findIndex(p => p.id === S.killer), step = 360 / S.players.length;
-  const name = S.players[idx].name;
+  const w = $('wheel'), step = 360 / S.players.length;
+  const idx = Math.max(0, S.players.findIndex(p => p.id === S.killer));
   buildWheel();
   clearTimeout(wheelTimer); wheelDone = false;
   $('spinresult').textContent = '';
   w.style.transition = 'none'; w.style.transform = 'rotate(0deg)'; void w.offsetWidth;
-  if (animSeq === 0 && S.phase !== 'spin') return;
+  const jitter = (Math.random() - .5) * step * .6;  // land somewhere inside the slice, not dead centre
+  const target = 360 * 6 - (idx + .5) * step + jitter;
+  const done = () => { wheelDone = true; showSpinResult(); render(); };
+  if (reduceMotion) { w.style.transform = `rotate(${target}deg)`; return done(); }
   w.style.transition = 'transform 4.5s cubic-bezier(.12,.6,.1,1)';
-  w.style.transform = `rotate(${360 * 6 - (idx + .5) * step}deg)`;
-  wheelTimer = setTimeout(() => { wheelDone = true; $('spinresult').textContent = name + ' is the KILLER!'; render(); }, 4600);
+  w.style.transform = `rotate(${target}deg)`;
+  wheelTimer = setTimeout(done, 4600);
+}
+
+// ---------- render ----------
+function playerItem(p, i, ph) {
+  const li = el('li', '', 'pl');
+  const killerKnown = p.id === S.killer && (ph !== 'spin' || wheelDone);
+  li.classList.toggle('me', p.id === S.you);
+  li.classList.toggle('killer', killerKnown);
+  li.classList.toggle('out', !p.alive);
+  li.classList.toggle('offline', !p.connected);
+
+  const av = el('span', initial(p.name), 'av'); av.style.setProperty('--h', hueOf(i));
+  if (p.id === S.host) { const c = el('span', '👑', 'crown'); c.title = 'Host'; av.appendChild(c); }
+  li.appendChild(av);
+
+  const main = el('div', '', 'pmain');
+  const nm = el('span', p.name, 'pname');
+  if (p.id === S.you) nm.append(' ', el('small', '(you)'));
+  main.appendChild(nm);
+  const tags = el('div', '', 'tags');
+  if (p.id === S.host) tags.appendChild(el('span', 'host', 'tag'));
+  if (killerKnown) tags.appendChild(el('span', 'killer', 'tag k'));
+  if (!p.alive) tags.appendChild(el('span', 'out', 'tag'));
+  if (!p.connected) tags.appendChild(el('span', 'offline', 'tag off'));
+  if (ph === 'guess' && p.alive) tags.appendChild(p.ready ? el('span', 'locked in', 'tag ok') : el('span', 'thinking…', 'tag'));
+  if (ph === 'vote' && p.alive) tags.appendChild(p.voted ? el('span', 'voted', 'tag ok') : el('span', 'voting…', 'tag'));
+  if (tags.children.length) main.appendChild(tags);
+  li.appendChild(main);
+
+  if (p.word && (ph === 'vote' || ph === 'over' || p.id === S.you)) li.appendChild(el('span', p.word, 'pword'));
+  return li;
+}
+
+// One card per answer, killer first; anyone who matched the killer is struck through.
+function wordCards(box) {
+  const killer = S.players.find(p => p.id === S.killer);
+  const kw = ((killer && killer.word) || '').toLowerCase();
+  box.textContent = '';
+  const list = S.players.filter(p => p.word || p.id === S.killer)
+    .sort((a, b) => (b.id === S.killer) - (a.id === S.killer));
+  for (const p of list) {
+    const isK = p.id === S.killer, c = el('div', '', 'wcard');
+    if (isK) c.classList.add('killer');
+    else if (kw && (p.word || '').toLowerCase() === kw) c.classList.add('hit');
+    if (!p.word) c.classList.add('none');
+    c.append(el('div', p.name + (isK ? ' · killer' : ''), 'who'), el('div', p.word || 'no answer', 'w'));
+    box.appendChild(c);
+  }
 }
 
 function render() {
-  $('home').classList.add('hide'); $('game').classList.remove('hide');
-  const me = S.players.find(p => p.id === S.you), isHost = S.host === S.you, ph = S.phase;
+  const me = S.players.find(p => p.id === S.you);
+  if (!me) return goHome('You are no longer in this room.');
+  const isHost = S.host === S.you, ph = S.phase, phaseChanged = ph !== lastPhase;
   const killer = S.players.find(p => p.id === S.killer);
   const startSpin = ph === 'spin' && S.spin_seq !== animSeq;
   if (startSpin) wheelDone = false;
+
+  $('home').classList.add('hide'); $('game').classList.remove('hide'); $('roombar').classList.remove('hide');
   $('roomcode').textContent = S.code;
-  const kb = $('killerbadge');
-  kb.classList.toggle('hide', !killer || ph === 'spin');
-  if (killer) kb.textContent = 'Killer: ' + killer.name + (killer.id === S.you ? ' (you)' : '');
+  document.title = `Killer · ${S.code}`;
+
+  // progress bar
+  const pb = $('phasebar'), cur = PHASES.indexOf(ph);
+  pb.textContent = '';
+  STEPS.forEach((s, i) => {
+    const li = el('li', s, i < cur ? 'done' : i === cur ? 'now' : '');
+    if (i === cur) li.setAttribute('aria-current', 'step');
+    pb.appendChild(li);
+  });
 
   // players
   const ul = $('players'); ul.textContent = '';
-  for (const p of S.players) {
-    const li = el('li');
-    li.appendChild(el('span', p.name + (p.id === S.you ? ' (you)' : ''), p.alive ? '' : 'out'));
-    if (p.id === S.host) li.appendChild(el('span', 'host', 'tag'));
-    if (p.id === S.killer && (ph !== 'spin' || wheelDone)) li.appendChild(el('span', 'killer', 'tag k'));
-    if (!p.alive) li.appendChild(el('span', 'out', 'tag'));
-    if (!p.connected) li.appendChild(el('span', 'offline', 'tag'));
-    if (ph === 'guess' && p.alive && p.ready) li.appendChild(el('span', 'ready', 'tag ok'));
-    if (ph === 'vote' && p.alive && p.voted) li.appendChild(el('span', 'voted', 'tag ok'));
-    if (p.word && (ph === 'vote' || ph === 'over' || p.id === S.you)) li.appendChild(el('span', p.word, 'word'));
-    ul.appendChild(li);
-  }
+  S.players.forEach((p, i) => ul.appendChild(playerItem(p, i, ph)));
+  $('pcount').textContent = ph === 'lobby' ? `${S.players.length}/${MAX_PLAYERS}`
+    : `${S.players.filter(p => p.alive).length} alive`;
 
   // sections
-  for (const x of PHASES) $('s-' + x).classList.toggle('hide', x !== ph);
-  if (startSpin) { spinWheel(); animSeq = S.spin_seq; }  // after section is visible, else CSS transition won't run
-  $('outbanner').classList.toggle('hide', me.alive);
+  for (const x of PHASES) {
+    const sec = $('s-' + x), show = x === ph;
+    sec.classList.toggle('hide', !show);
+    if (show && phaseChanged && !reduceMotion) { sec.classList.remove('enter'); void sec.offsetWidth; sec.classList.add('enter'); }
+  }
+  if (startSpin) { animSeq = S.spin_seq; spinWheel(); }  // after section is visible, else the CSS transition won't run
+
+  const killerRevealed = killer && (ph !== 'spin' || wheelDone);
+  const rb = $('rolebanner');
+  rb.classList.toggle('hide', !killerRevealed || ph === 'over' || ph === 'spin' || ph === 'lobby');
+  if (killerRevealed) {
+    rb.textContent = '';
+    if (killer.id === S.you) rb.append('You are the ', el('b', 'killer'), '. Try to get the others to say what you say.');
+    else rb.append(el('b', killer.name), ' is the killer. Don’t say what they say.');
+  }
+  $('outbanner').classList.toggle('hide', me.alive || ph === 'lobby' || ph === 'over');
+
+  // lobby
+  if (ph === 'lobby') {
+    const n = S.players.length, need = MIN_PLAYERS - n;
+    $('lobbycount').textContent = n;
+    $('lobbyhint').textContent = need > 0
+      ? `Need ${need} more to start. Tap the room code at the top to copy an invite link.`
+      : 'Ready when you are. More players can still join.';
+    $('spin').classList.toggle('hide', !isHost); $('spin').disabled = need > 0;
+    $('lobbywait').classList.toggle('hide', isHost);
+    $('roundsctl').classList.toggle('hide', !isHost); $('roundswait').classList.toggle('hide', isHost);
+    $('roundswait').textContent = S.rounds;
+    if (isHost && document.activeElement !== $('rounds')) $('rounds').value = S.rounds;
+    $('rminus').disabled = S.rounds <= 1; $('rplus').disabled = S.rounds >= 50;
+  }
+
+  // spin
+  if (ph === 'spin' && phaseChanged && !$('wheel').children.length) buildWheel();
+  $('toprompts').classList.toggle('hide', !isHost || !wheelDone);
+  $('spinwait').classList.toggle('hide', isHost || !wheelDone);
+
+  // prompt pool
   $('promptbox').classList.toggle('hide', !['lobby', 'spin', 'prompts'].includes(ph));
-  $('mine').textContent = S.mine.length;
+  $('mine').textContent = S.mine.length; $('total').textContent = S.prompts;
   const ml = $('mylist'); ml.textContent = '';
   for (const x of S.mine) {
-    const li = el('li', '', ''); li.appendChild(el('span', (x.kind === 'yt' ? 'youtu.be/' : '') + x.text, 'mut'));
-    const b = el('button', '✕', 'alt'); b.onclick = () => send({ type: 'remove_prompt', id: x.id }); li.appendChild(b); ml.appendChild(li);
+    const li = el('li');
+    if (x.kind === 'yt') {
+      const img = el('img'); img.src = `https://i.ytimg.com/vi/${x.text}/mqdefault.jpg`; img.alt = ''; img.loading = 'lazy';
+      li.append(img, el('span', 'youtu.be/' + x.text));
+    } else li.append(el('div', '?', 'qicon'), el('span', x.text));
+    const b = el('button', '✕', 'ghost'); b.type = 'button'; b.setAttribute('aria-label', 'Remove prompt');
+    b.onclick = () => send({ type: 'remove_prompt', id: x.id });
+    li.appendChild(b); ml.appendChild(li);
   }
-  $('total').textContent = S.prompts;
-  $('spin').classList.toggle('hide', !isHost); $('lobbywait').classList.toggle('hide', isHost);
-  $('toprompts').classList.toggle('hide', !isHost);
-  $('startround').classList.toggle('hide', !isHost); $('promptwait').classList.toggle('hide', isHost);
-  $('startround').disabled = S.prompts === 0;
-  $('lastresult').textContent = S.last + (ph === 'prompts' ? ` (Round ${S.round}/${S.rounds} done)` : '');
-  $('rounds').classList.toggle('hide', !isHost); $('roundswait').classList.toggle('hide', isHost);
-  $('roundswait').textContent = S.rounds; if (isHost && document.activeElement !== $('rounds')) $('rounds').value = S.rounds;
 
+  // between rounds
+  if (ph === 'prompts') {
+    $('roundlabel').textContent = S.round ? `Round ${S.round} of ${S.rounds} done` : plural(S.rounds, 'round') + ' to play';
+    $('promptshead').textContent = S.round ? 'Next round' : 'Fill the prompt pool';
+    $('lastresult').textContent = S.last; $('lastresult').classList.toggle('hide', !S.last);
+    $('poolinfo').textContent = S.prompts ? plural(S.prompts, 'prompt') + ' in the pool.'
+      : 'The pool is empty. Add at least one prompt below to start.';
+    $('startround').classList.toggle('hide', !isHost); $('promptwait').classList.toggle('hide', isHost);
+    $('startround').disabled = S.prompts === 0;
+  }
 
   // current prompt
   const showPrompt = (ph === 'guess' || ph === 'vote') && S.current;
-  const cur = S.current ? S.current.kind + S.current.text : null;
+  const curKey = S.current ? S.current.kind + S.current.text : null;
   $('promptview').classList.toggle('hide', !showPrompt);
-  if (showPrompt && shownPrompt !== cur) {
-    shownPrompt = cur;
+  $('pvlabel').textContent = `Round ${S.round} of ${S.rounds}`;
+  if (showPrompt && shownPrompt !== curKey) {
+    shownPrompt = curKey;
     const media = $('promptmedia'); media.textContent = '';
     if (S.current.kind === 'yt') {
       const f = document.createElement('iframe');
       f.src = 'https://www.youtube-nocookie.com/embed/' + S.current.text + '?rel=0';
+      f.title = 'Round video';
       f.referrerPolicy = 'strict-origin-when-cross-origin';
       f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen = true;
       media.appendChild(f);
       $('prompttext').textContent = '';
     } else $('prompttext').textContent = S.current.text;
   }
-  if (!showPrompt) { shownPrompt = null; $('promptmedia').textContent = ''; }
+  if (!showPrompt) { shownPrompt = null; $('promptmedia').textContent = ''; $('prompttext').textContent = ''; }
 
   // guess
+  const active = S.players.filter(p => p.alive && p.connected);
   if (ph === 'guess') {
     const can = me.alive && !me.ready;
+    $('wordwrap').classList.toggle('hide', !can);
+    $('lockedin').classList.toggle('hide', !me.ready);
+    $('mylocked').textContent = me.word || '';
     $('word').disabled = $('ready').disabled = !can;
-    if (!me.ready && !$('word').value) $('word').placeholder = 'One word';
+    if (phaseChanged && can && matchMedia('(pointer: fine)').matches) $('word').focus();
+    const done = active.filter(p => p.ready).length, left = active.length - done;
+    $('guessmeter').style.width = (active.length ? 100 * done / active.length : 0) + '%';
+    $('guessnote').textContent = me.ready && left ? `Waiting for ${left} more…` : `${done} of ${active.length} locked in.`;
     $('forcereveal').classList.toggle('hide', !isHost);
-    $('guessnote').textContent = me.ready ? 'Locked in. Waiting for others...' : '';
-  } else $('word').value = '';
+  } else { $('word').value = ''; $('wordhint').textContent = ''; }
 
   // vote
   if (ph === 'vote') {
     $('reveal').textContent = S.last;
+    wordCards($('words'));
     const box = $('votes'); box.textContent = '';
+    const voteBtn = (target, cls, ...kids) => {
+      const b = el('button', '', 'vbtn' + cls + (S.my_vote === target ? ' sel' : ''));
+      b.type = 'button'; b.setAttribute('aria-pressed', S.my_vote === target);
+      b.append(...kids); b.disabled = !me.alive;
+      b.onclick = () => send({ type: 'vote', target });
+      box.appendChild(b);
+    };
     for (const p of S.players) {
       if (!p.alive || p.id === S.killer || p.id === S.you) continue;
-      const b = el('button', p.name, S.my_vote === p.id ? 'sel' : 'alt');
-      b.disabled = !me.alive; b.onclick = () => send({ type: 'vote', target: p.id }); box.appendChild(b);
+      voteBtn(p.id, '', el('small', p.name), el('span', p.word || 'no answer', 'vw'));
     }
-    const sk = el('button', 'Skip', S.my_vote === 'skip' ? 'sel' : 'alt');
-    sk.disabled = !me.alive; sk.onclick = () => send({ type: 'vote', target: 'skip' }); box.appendChild(sk);
+    voteBtn('skip', ' skip', 'Skip, all fine');
+    const done = active.filter(p => p.voted).length;
+    $('votemeter').style.width = (active.length ? 100 * done / active.length : 0) + '%';
+    $('votenote').textContent = `${done} of ${active.length} voted. You can change your vote until everyone's in.`;
     $('forcevote').classList.toggle('hide', !isHost);
   }
 
   // over
   if (ph === 'over') {
-    $('winner').textContent = S.winner === 'killer' ? 'The killer wins!' : 'Survivors win!';
+    const kWin = S.winner === 'killer', amKiller = S.killer === S.you;
+    $('s-over').classList.toggle('killer', kWin); $('s-over').classList.toggle('survivors', !kWin);
+    $('trophy').textContent = kWin ? '🔪' : '🏆';
+    const mine = kWin && amKiller ? ' You won!' : !kWin && !amKiller && me.alive ? ' You survived!' : '';
+    $('winner').textContent = (kWin ? 'The killer wins.' : 'Survivors win.') + mine;
     $('overlast').textContent = S.last;
-    $('restart').classList.toggle('hide', !isHost);
+    wordCards($('finalwords'));
+    $('finalwords').classList.toggle('hide', !S.players.some(p => p.word));
+    $('restart').classList.toggle('hide', !isHost); $('overwait').classList.toggle('hide', isHost);
   }
+
+  lastPhase = ph;
 }
 
 connect();

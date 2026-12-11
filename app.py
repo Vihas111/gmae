@@ -54,7 +54,7 @@ def spin(r):
 
 
 def set_rounds(r, n):
-    if r["phase"] != "lobby" or not isinstance(n, int) or not 1 <= n <= 50:
+    if r["phase"] != "lobby" or type(n) is not int or not 1 <= n <= 50:  # bool is an int subclass
         return "Rounds must be 1-50, set in lobby"
     r["rounds"] = n
 
@@ -273,24 +273,26 @@ async def ws_endpoint(ws: WebSocket):
         while True:
             try:
                 m = json.loads(await ws.receive_text())
-                t = m["type"]
-            except (ValueError, KeyError, TypeError):
+            except ValueError:
                 continue
-            if not isinstance(m, dict):
+            if not isinstance(m, dict) or not isinstance(m.get("type"), str):
                 continue
+            t = m["type"]
             err = None
             if r is None:
                 name = str(m.get("name", ""))
+                pid = str(m.get("pid", "")).strip()[:64]
+                if not pid:
+                    await ws.send_json(dict(type="error", msg="Missing player id, reload the page"))
+                    continue
                 if t == "create":
                     purge_empty()
-                    pid = str(m.get("pid", ""))[:64]
                     code = "".join(random.choices(string.ascii_uppercase, k=4))
                     while code in rooms:
                         code = "".join(random.choices(string.ascii_uppercase, k=4))
                     r = rooms[code] = new_room(code, pid, name)
                 elif t == "join":
-                    pid = str(m.get("pid", ""))[:64]
-                    cand = rooms.get(str(m.get("room", "")).upper())
+                    cand = rooms.get(str(m.get("room", "")).strip().upper())
                     if not cand:
                         err = "Room not found"
                     elif pid in cand["players"]:
@@ -303,8 +305,8 @@ async def ws_endpoint(ws: WebSocket):
                     else:
                         add_player(cand, pid, name)
                         r = cand
-                if r is None or not pid:
-                    r = r if pid else None
+                if r is None:
+                    pid = None
                     await ws.send_json(dict(type="error", msg=err or "Join first"))
                     continue
                 r["players"][pid]["ws"] = ws
