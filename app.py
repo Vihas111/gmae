@@ -1,5 +1,6 @@
 import json
 import random
+import re
 import string
 from pathlib import Path
 
@@ -10,13 +11,14 @@ app = FastAPI()
 HERE = Path(__file__).parent
 rooms: dict[str, dict] = {}  # ponytail: in-memory, single instance; add Redis if scaling out
 MAX_PLAYERS = 12
+YT = re.compile(r"(?:youtube\.com/(?:watch\?(?:[^\s#]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})")
 
 
 # ---------- game logic (sync, no I/O) ----------
 
 def new_room(code, pid, name):
     r = dict(code=code, host=pid, phase="lobby", killer=None, spin_seq=0,
-             prompts=[], current=None, last="", winner=None, players={})
+             prompts=[], current=None, last="", winner=None, rounds=5, round=0, players={})
     add_player(r, pid, name)
     return r
 
@@ -46,11 +48,24 @@ def spin(r):
     r["phase"] = "spin"
 
 
-def add_prompt(r, pid, text):
+def set_rounds(r, n):
+    if r["phase"] != "lobby" or not isinstance(n, int) or not 1 <= n <= 50:
+        return "Rounds must be 1-50, set in lobby"
+    r["rounds"] = n
+
+
+def add_prompt(r, pid, text, kind):
     text = (text or "").strip()[:300]
     if not text or r["phase"] not in ("lobby", "spin", "prompts"):
         return "Can't add prompt now"
-    r["prompts"].append(text)
+    if kind == "yt":
+        m = YT.search(text)
+        if not m:
+            return "Not a valid YouTube link"
+        text = m.group(1)
+    elif kind != "q":
+        return "Pick YouTube link or question"
+    r["prompts"].append(dict(kind=kind, text=text))
     r["players"][pid]["prompts"] += 1
 
 
@@ -61,6 +76,7 @@ def start_round(r):
     for v in r["players"].values():
         v.update(word=None, ready=False, vote=None)
     r["last"] = ""
+    r["round"] += 1
     r["phase"] = "guess"
 
 
@@ -122,7 +138,7 @@ def tally(r):
 def finish_round(r):
     if not non_killers_alive(r):
         r["phase"], r["winner"] = "over", "killer"
-    elif not r["prompts"]:
+    elif not r["prompts"] or r["round"] >= r["rounds"]:
         r["phase"], r["winner"] = "over", "survivors"
     else:
         r["phase"] = "prompts"
@@ -152,7 +168,7 @@ def force(r):
 def restart(r):
     if r["phase"] != "over":
         return
-    r.update(phase="lobby", killer=None, prompts=[], current=None, last="", winner=None)
+    r.update(phase="lobby", killer=None, prompts=[], current=None, last="", winner=None, round=0)
     for v in r["players"].values():
         v.update(alive=True, word=None, ready=False, vote=None, prompts=0)
 
@@ -167,7 +183,7 @@ def serialize(r, me):
             word=v["word"] if (show_words or pid == me) else None))
     return dict(type="state", code=r["code"], you=me, phase=r["phase"], host=r["host"],
                 killer=r["killer"], spin_seq=r["spin_seq"], current=r["current"], last=r["last"],
-                winner=r["winner"], prompts=len(r["prompts"]), mine=r["players"][me]["prompts"],
+                winner=r["winner"], prompts=len(r["prompts"]), rounds=r["rounds"], round=r["round"], mine=r["players"][me]["prompts"],
                 my_vote=r["players"][me]["vote"], players=players)
 
 
@@ -245,7 +261,9 @@ async def ws_endpoint(ws: WebSocket):
                 if t == "spin" and is_host:
                     err = spin(r)
                 elif t == "add_prompt":
-                    err = add_prompt(r, pid, m.get("text"))
+                    err = add_prompt(r, pid, m.get("text"), m.get("kind"))
+                elif t == "set_rounds" and is_host:
+                    err = set_rounds(r, m.get("n"))
                 elif t == "start_round" and is_host:
                     err = start_round(r)
                 elif t == "word":

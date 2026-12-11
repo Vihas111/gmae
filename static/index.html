@@ -30,6 +30,7 @@
   #wheel span { position:absolute; left:50%; top:50%; width:0; height:0; }
   #wheel b { position:absolute; left:-50px; width:100px; top:-125px; text-align:center; font-size:14px; text-shadow:0 0 3px #000,0 0 3px #000; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   #pointer { position:absolute; left:50%; top:-14px; margin-left:-12px; border:12px solid transparent; border-top:24px solid #fff; z-index:2; }
+  select { padding:10px; border-radius:8px; border:1px solid #3a3350; background:#14111a; color:var(--fg); font-size:16px; }
   iframe { width:100%; aspect-ratio:16/9; border:0; border-radius:8px; }
   .big { font-size:20px; }
 </style>
@@ -58,6 +59,7 @@
 
     <section id="s-lobby" class="card hide">
       <p>Waiting for players (need 3+).</p>
+      <p>Rounds with this killer: <input id="rounds" type="number" min="1" max="50" value="5" style="width:80px"><span id="roundswait" class="mut hide"></span></p>
       <button id="spin">Spin the wheel</button><span id="lobbywait" class="mut hide">Host spins the wheel.</span>
     </section>
 
@@ -68,8 +70,9 @@
     </section>
 
     <section id="promptbox" class="card hide">
-      <b>Add YouTube links or questions</b> <span class="mut">(you added <span id="mine">0</span>, <span id="total">0</span> total)</span>
-      <input id="prompt" placeholder="https://youtube.com/watch?v=... or a question" maxlength="300">
+      <b>Add a YouTube link or a question</b> <span class="mut">(you added <span id="mine">0</span>, <span id="total">0</span> total)</span>
+      <select id="kind"><option value="yt">YouTube link</option><option value="q">Question</option></select>
+      <input id="prompt" placeholder="https://youtube.com/watch?v=..." maxlength="300">
       <button id="addprompt" class="alt">Add</button>
     </section>
 
@@ -136,7 +139,13 @@ $('join').onclick = () => {
 };
 $('spin').onclick = () => send({ type: 'spin' });
 $('toprompts').onclick = () => send({ type: 'next' });
-$('addprompt').onclick = () => { const t = $('prompt').value.trim(); if (t) { send({ type: 'add_prompt', text: t }); $('prompt').value = ''; } };
+$('kind').onchange = () => $('prompt').placeholder = $('kind').value === 'yt' ? 'https://youtube.com/watch?v=...' : 'Type a question';
+$('rounds').onchange = () => send({ type: 'set_rounds', n: parseInt($('rounds').value) });
+$('addprompt').onclick = () => {
+  const t = $('prompt').value.trim(), kind = $('kind').value; if (!t) return;
+  if (kind === 'yt' && !ytId(t)) return ($('err').textContent = 'Not a valid YouTube link');
+  send({ type: 'add_prompt', text: t, kind }); $('prompt').value = '';
+};
 $('prompt').onkeydown = e => e.key === 'Enter' && $('addprompt').click();
 $('startround').onclick = () => send({ type: 'start_round' });
 $('ready').onclick = () => send({ type: 'word', word: $('word').value });
@@ -208,25 +217,28 @@ function render() {
   $('toprompts').classList.toggle('hide', !isHost);
   $('startround').classList.toggle('hide', !isHost); $('promptwait').classList.toggle('hide', isHost);
   $('startround').disabled = S.prompts === 0;
-  $('lastresult').textContent = S.last;
+  $('lastresult').textContent = S.last + (ph === 'prompts' ? ` (Round ${S.round}/${S.rounds} done)` : '');
+  $('rounds').classList.toggle('hide', !isHost); $('roundswait').classList.toggle('hide', isHost);
+  $('roundswait').textContent = S.rounds; if (isHost && document.activeElement !== $('rounds')) $('rounds').value = S.rounds;
 
   if (ph === 'spin' && S.spin_seq !== animSeq) { spinWheel(); animSeq = S.spin_seq; }
   if (ph === 'spin' && animSeq === 0) animSeq = S.spin_seq;
 
   // current prompt
   const showPrompt = (ph === 'guess' || ph === 'vote') && S.current;
+  const cur = S.current ? S.current.kind + S.current.text : null;
   $('promptview').classList.toggle('hide', !showPrompt);
-  if (showPrompt && shownPrompt !== S.current) {
-    shownPrompt = S.current;
+  if (showPrompt && shownPrompt !== cur) {
+    shownPrompt = cur;
     const media = $('promptmedia'); media.textContent = '';
-    const id = ytId(S.current);
-    if (id) {
+    if (S.current.kind === 'yt') {
       const f = document.createElement('iframe');
-      f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0';
+      f.src = 'https://www.youtube-nocookie.com/embed/' + S.current.text + '?rel=0';
+      f.referrerPolicy = 'strict-origin-when-cross-origin';
       f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen = true;
       media.appendChild(f);
       $('prompttext').textContent = '';
-    } else $('prompttext').textContent = S.current;
+    } else $('prompttext').textContent = S.current.text;
   }
   if (!showPrompt) { shownPrompt = null; $('promptmedia').textContent = ''; }
 

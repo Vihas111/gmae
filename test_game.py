@@ -9,7 +9,7 @@ def test():
     r["killer"] = "a"
     force(r)
     assert r["phase"] == "prompts"
-    add_prompt(r, "b", "q1"); add_prompt(r, "c", "https://youtu.be/dQw4w9WgXcQ")
+    add_prompt(r, "b", "q1", "q"); assert add_prompt(r, "c", "nope", "yt"); add_prompt(r, "c", "https://youtu.be/dQw4w9WgXcQ", "yt")
     assert start_round(r) is None and r["phase"] == "guess"
     assert submit_word(r, "b", "two words")  # rejected
     for p, w in [("a", "Cat"), ("b", "cat"), ("c", "dog"), ("d", "bird")]:
@@ -26,7 +26,17 @@ def test():
     assert r["phase"] == "lobby" and all(v["alive"] for v in r["players"].values())
 
     # survivors win when prompts run out
-    r["killer"] = "a"; r["phase"] = "prompts"; add_prompt(r, "b", "q"); start_round(r)
+    r["killer"] = "a"; r["phase"] = "prompts"; add_prompt(r, "b", "q", "q"); start_round(r)
+    for p, w in [("a", "x"), ("b", "y"), ("c", "z"), ("d", "w")]:
+        submit_word(r, p, w)
+    for p in "abcd":
+        vote(r, p, "skip")
+    assert r["phase"] == "over" and r["winner"] == "survivors"
+
+    # rounds limit ends game even with prompts left
+    restart(r); assert set_rounds(r, 0)  # rejected
+    set_rounds(r, 1); r["killer"] = "a"; r["phase"] = "prompts"
+    add_prompt(r, "b", "q", "q"); add_prompt(r, "b", "q2", "q"); start_round(r)
     for p, w in [("a", "x"), ("b", "y"), ("c", "z"), ("d", "w")]:
         submit_word(r, p, w)
     for p in "abcd":
