@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Killer</title>
+<style>
+  :root { --bg:#14111a; --card:#201b2b; --fg:#eee8f5; --mut:#9a90ad; --red:#e5384f; --ok:#3ecf8e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px system-ui,sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:720px; margin:0 auto; padding:16px; }
+  h1 { color:var(--red); letter-spacing:2px; margin:8px 0; }
+  .card { background:var(--card); border-radius:12px; padding:16px; margin:12px 0; }
+  .hide { display:none !important; }
+  input { width:100%; padding:10px; margin:6px 0; border-radius:8px; border:1px solid #3a3350; background:#14111a; color:var(--fg); font-size:16px; }
+  button { padding:10px 16px; border:0; border-radius:8px; background:var(--red); color:#fff; font-size:16px; cursor:pointer; margin:4px 4px 4px 0; }
+  button.alt { background:#3a3350; }
+  button.sel { outline:3px solid var(--ok); }
+  button:disabled { opacity:.4; cursor:default; }
+  ul { list-style:none; padding:0; margin:0; }
+  li { padding:6px 0; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .tag { font-size:12px; padding:2px 8px; border-radius:99px; background:#3a3350; color:var(--mut); }
+  .tag.k { background:var(--red); color:#fff; } .tag.ok { background:var(--ok); color:#000; }
+  .out { text-decoration:line-through; opacity:.55; }
+  .word { font-weight:700; color:var(--ok); }
+  .mut { color:var(--mut); }
+  #err { color:#ff8a98; min-height:1.3em; }
+  #wheelbox { position:relative; width:280px; height:280px; margin:20px auto; }
+  #wheel { width:100%; height:100%; border-radius:50%; position:relative; border:4px solid #fff; }
+  #wheel span { position:absolute; left:50%; top:50%; width:0; height:0; }
+  #wheel b { position:absolute; left:-50px; width:100px; top:-125px; text-align:center; font-size:14px; text-shadow:0 0 3px #000,0 0 3px #000; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  #pointer { position:absolute; left:50%; top:-14px; margin-left:-12px; border:12px solid transparent; border-top:24px solid #fff; z-index:2; }
+  iframe { width:100%; aspect-ratio:16/9; border:0; border-radius:8px; }
+  .big { font-size:20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>KILLER</h1>
+  <div id="err"></div>
+
+  <section id="home" class="card">
+    <input id="name" placeholder="Your name" maxlength="20">
+    <button id="create">Create room</button>
+    <hr style="border-color:#3a3350">
+    <input id="code" placeholder="Room code" maxlength="4" style="text-transform:uppercase">
+    <button id="join" class="alt">Join room</button>
+  </section>
+
+  <div id="game" class="hide">
+    <div class="card">
+      Room <b id="roomcode" class="big"></b> <span class="mut">(share this code)</span>
+      <div id="killerbadge" class="big hide"></div>
+      <ul id="players"></ul>
+    </div>
+
+    <div id="outbanner" class="card hide">You're out. Spectating: you can see everything but not guess or vote.</div>
+
+    <section id="s-lobby" class="card hide">
+      <p>Waiting for players (need 3+).</p>
+      <button id="spin">Spin the wheel</button><span id="lobbywait" class="mut hide">Host spins the wheel.</span>
+    </section>
+
+    <section id="s-spin" class="card hide">
+      <div id="wheelbox"><div id="pointer"></div><div id="wheel"></div></div>
+      <p id="spinresult" class="big" style="text-align:center"></p>
+      <button id="toprompts">Continue</button>
+    </section>
+
+    <section id="promptbox" class="card hide">
+      <b>Add YouTube links or questions</b> <span class="mut">(you added <span id="mine">0</span>, <span id="total">0</span> total)</span>
+      <input id="prompt" placeholder="https://youtube.com/watch?v=... or a question" maxlength="300">
+      <button id="addprompt" class="alt">Add</button>
+    </section>
+
+    <section id="s-prompts" class="card hide">
+      <p id="lastresult" class="mut"></p>
+      <button id="startround">Start round</button><span id="promptwait" class="mut hide">Host starts the round.</span>
+    </section>
+
+    <section id="promptview" class="card hide">
+      <div id="promptmedia"></div>
+      <p id="prompttext" class="big"></p>
+    </section>
+
+    <section id="s-guess" class="card hide">
+      <input id="word" placeholder="One word" maxlength="30" autocomplete="off">
+      <button id="ready">Ready</button>
+      <button id="forcereveal" class="alt hide">Force reveal (host)</button>
+      <p id="guessnote" class="mut"></p>
+    </section>
+
+    <section id="s-vote" class="card hide">
+      <p id="reveal" class="big"></p>
+      <p>Vote out a player whose word is not valid:</p>
+      <div id="votes"></div>
+      <button id="forcevote" class="alt hide">Force tally (host)</button>
+    </section>
+
+    <section id="s-over" class="card hide">
+      <h2 id="winner"></h2>
+      <p id="overlast" class="mut"></p>
+      <button id="restart" class="hide">Play again</button>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const PHASES = ['lobby', 'spin', 'prompts', 'guess', 'vote', 'over'];
+const pid = sessionStorage.pid || (sessionStorage.pid = crypto.randomUUID());
+let ws, S = null, session = null, shownPrompt = null, animSeq = 0, wheelTimer = null;
+
+function connect() {
+  ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws.onopen = () => { if (session) send({ type: 'join', room: session.room, name: session.name, pid }); };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'error') { $('err').textContent = m.msg; if (!S) session = null; return; }
+    $('err').textContent = '';
+    S = m; session = { room: m.code, name: session ? session.name : '' };
+    render();
+  };
+  ws.onclose = () => setTimeout(connect, 1500);
+}
+const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
+
+$('create').onclick = () => {
+  const name = $('name').value.trim(); if (!name) return ($('err').textContent = 'Enter your name');
+  session = { name }; send({ type: 'create', name, pid });
+};
+$('join').onclick = () => {
+  const name = $('name').value.trim(), room = $('code').value.trim().toUpperCase();
+  if (!name || !room) return ($('err').textContent = 'Enter name and room code');
+  session = { room, name }; send({ type: 'join', room, name, pid });
+};
+$('spin').onclick = () => send({ type: 'spin' });
+$('toprompts').onclick = () => send({ type: 'next' });
+$('addprompt').onclick = () => { const t = $('prompt').value.trim(); if (t) { send({ type: 'add_prompt', text: t }); $('prompt').value = ''; } };
+$('prompt').onkeydown = e => e.key === 'Enter' && $('addprompt').click();
+$('startround').onclick = () => send({ type: 'start_round' });
+$('ready').onclick = () => send({ type: 'word', word: $('word').value });
+$('word').onkeydown = e => e.key === 'Enter' && $('ready').click();
+$('forcereveal').onclick = $('forcevote').onclick = () => send({ type: 'next' });
+$('restart').onclick = () => send({ type: 'restart' });
+
+function ytId(t) {
+  const m = t.match(/(?:youtube\.com\/(?:watch\?(?:[^\s#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);
+  return m && m[1];
+}
+
+function el(tag, text, cls) { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; }
+
+function buildWheel() {
+  const n = S.players.length, step = 360 / n, w = $('wheel');
+  w.textContent = '';
+  w.style.background = 'conic-gradient(' + S.players.map((_, i) =>
+    `hsl(${i * step},65%,45%) ${i * step}deg ${(i + 1) * step}deg`).join(',') + ')';
+  S.players.forEach((p, i) => {
+    const s = el('span'); s.style.transform = `rotate(${(i + .5) * step}deg)`;
+    s.appendChild(el('b', p.name)); w.appendChild(s);
+  });
+}
+
+function spinWheel() {
+  const w = $('wheel'), idx = S.players.findIndex(p => p.id === S.killer), step = 360 / S.players.length;
+  const name = S.players[idx].name;
+  buildWheel();
+  clearTimeout(wheelTimer);
+  $('spinresult').textContent = '';
+  w.style.transition = 'none'; w.style.transform = 'rotate(0deg)'; void w.offsetWidth;
+  if (animSeq === 0 && S.phase !== 'spin') return;
+  w.style.transition = 'transform 4.5s cubic-bezier(.12,.6,.1,1)';
+  w.style.transform = `rotate(${360 * 6 - (idx + .5) * step}deg)`;
+  wheelTimer = setTimeout(() => { $('spinresult').textContent = name + ' is the KILLER!'; }, 4600);
+}
+
+function render() {
+  $('home').classList.add('hide'); $('game').classList.remove('hide');
+  const me = S.players.find(p => p.id === S.you), isHost = S.host === S.you, ph = S.phase;
+  const killer = S.players.find(p => p.id === S.killer);
+  $('roomcode').textContent = S.code;
+  const kb = $('killerbadge');
+  kb.classList.toggle('hide', !killer || ph === 'spin');
+  if (killer) kb.textContent = 'Killer: ' + killer.name + (killer.id === S.you ? ' (you)' : '');
+
+  // players
+  const ul = $('players'); ul.textContent = '';
+  for (const p of S.players) {
+    const li = el('li');
+    li.appendChild(el('span', p.name + (p.id === S.you ? ' (you)' : ''), p.alive ? '' : 'out'));
+    if (p.id === S.host) li.appendChild(el('span', 'host', 'tag'));
+    if (p.id === S.killer) li.appendChild(el('span', 'killer', 'tag k'));
+    if (!p.alive) li.appendChild(el('span', 'out', 'tag'));
+    if (!p.connected) li.appendChild(el('span', 'offline', 'tag'));
+    if (ph === 'guess' && p.alive && p.ready) li.appendChild(el('span', 'ready', 'tag ok'));
+    if (ph === 'vote' && p.alive && p.voted) li.appendChild(el('span', 'voted', 'tag ok'));
+    if (p.word && (ph === 'vote' || ph === 'over' || p.id === S.you)) li.appendChild(el('span', p.word, 'word'));
+    ul.appendChild(li);
+  }
+
+  // sections
+  for (const x of PHASES) $('s-' + x).classList.toggle('hide', x !== ph);
+  $('outbanner').classList.toggle('hide', me.alive);
+  $('promptbox').classList.toggle('hide', !['lobby', 'spin', 'prompts'].includes(ph));
+  $('mine').textContent = S.mine; $('total').textContent = S.prompts;
+  $('spin').classList.toggle('hide', !isHost); $('lobbywait').classList.toggle('hide', isHost);
+  $('toprompts').classList.toggle('hide', !isHost);
+  $('startround').classList.toggle('hide', !isHost); $('promptwait').classList.toggle('hide', isHost);
+  $('startround').disabled = S.prompts === 0;
+  $('lastresult').textContent = S.last;
+
+  if (ph === 'spin' && S.spin_seq !== animSeq) { spinWheel(); animSeq = S.spin_seq; }
+  if (ph === 'spin' && animSeq === 0) animSeq = S.spin_seq;
+
+  // current prompt
+  const showPrompt = (ph === 'guess' || ph === 'vote') && S.current;
+  $('promptview').classList.toggle('hide', !showPrompt);
+  if (showPrompt && shownPrompt !== S.current) {
+    shownPrompt = S.current;
+    const media = $('promptmedia'); media.textContent = '';
+    const id = ytId(S.current);
+    if (id) {
+      const f = document.createElement('iframe');
+      f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?rel=0';
+      f.allow = 'autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen = true;
+      media.appendChild(f);
+      $('prompttext').textContent = '';
+    } else $('prompttext').textContent = S.current;
+  }
+  if (!showPrompt) { shownPrompt = null; $('promptmedia').textContent = ''; }
+
+  // guess
+  if (ph === 'guess') {
+    const can = me.alive && !me.ready;
+    $('word').disabled = $('ready').disabled = !can;
+    if (!me.ready && !$('word').value) $('word').placeholder = 'One word';
+    $('forcereveal').classList.toggle('hide', !isHost);
+    $('guessnote').textContent = me.ready ? 'Locked in. Waiting for others...' : '';
+  } else $('word').value = '';
+
+  // vote
+  if (ph === 'vote') {
+    $('reveal').textContent = S.last;
+    const box = $('votes'); box.textContent = '';
+    for (const p of S.players) {
+      if (!p.alive || p.id === S.killer || p.id === S.you) continue;
+      const b = el('button', p.name, S.my_vote === p.id ? 'sel' : 'alt');
+      b.disabled = !me.alive; b.onclick = () => send({ type: 'vote', target: p.id }); box.appendChild(b);
+    }
+    const sk = el('button', 'Skip', S.my_vote === 'skip' ? 'sel' : 'alt');
+    sk.disabled = !me.alive; sk.onclick = () => send({ type: 'vote', target: 'skip' }); box.appendChild(sk);
+    $('forcevote').classList.toggle('hide', !isHost);
+  }
+
+  // over
+  if (ph === 'over') {
+    $('winner').textContent = S.winner === 'killer' ? 'The killer wins!' : 'Survivors win!';
+    $('overlast').textContent = S.last;
+    $('restart').classList.toggle('hide', !isHost);
+  }
+}
+
+connect();
+</script>
+</body>
+</html>
