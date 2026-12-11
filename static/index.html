@@ -71,9 +71,11 @@
 
     <section id="promptbox" class="card hide">
       <b>Add a YouTube link or a question</b> <span class="mut">(you added <span id="mine">0</span>, <span id="total">0</span> total). Paste several YouTube links at once if you like.</span>
+      <form id="promptform">
       <select id="kind"><option value="yt">YouTube link</option><option value="q">Question</option></select>
       <input id="prompt" placeholder="https://youtube.com/watch?v=..." maxlength="2000">
       <button id="addprompt" class="alt">Add</button>
+      </form>
       <ul id="mylist"></ul>
     </section>
 
@@ -88,9 +90,11 @@
     </section>
 
     <section id="s-guess" class="card hide">
+      <form id="wordform">
       <input id="word" placeholder="One word" maxlength="30" autocomplete="off">
       <button id="ready">Ready</button>
-      <button id="forcereveal" class="alt hide">Force reveal (host)</button>
+      </form>
+      <button id="forcereveal" type="button" class="alt hide">Force reveal (host)</button>
       <p id="guessnote" class="mut"></p>
     </section>
 
@@ -142,15 +146,14 @@ $('spin').onclick = () => send({ type: 'spin' });
 $('toprompts').onclick = () => send({ type: 'next' });
 $('kind').onchange = () => $('prompt').placeholder = $('kind').value === 'yt' ? 'https://youtube.com/watch?v=...' : 'Type a question';
 $('rounds').onchange = () => send({ type: 'set_rounds', n: parseInt($('rounds').value) });
-$('addprompt').onclick = () => {
+$('promptform').onsubmit = e => {
+  e.preventDefault();
   const t = $('prompt').value.trim(), kind = $('kind').value; if (!t) return;
   if (kind === 'yt' && !ytId(t)) return ($('err').textContent = 'Not a valid YouTube link');
   send({ type: 'add_prompt', text: t, kind }); $('prompt').value = '';
 };
-$('prompt').onkeydown = e => { if (e.key === 'Enter') $('addprompt').click(); };
 $('startround').onclick = () => send({ type: 'start_round' });
-$('ready').onclick = () => send({ type: 'word', word: $('word').value });
-$('word').onkeydown = e => { if (e.key === 'Enter') $('ready').click(); };
+$('wordform').onsubmit = e => { e.preventDefault(); send({ type: 'word', word: $('word').value }); };
 $('forcereveal').onclick = $('forcevote').onclick = () => send({ type: 'next' });
 $('restart').onclick = () => send({ type: 'restart' });
 
