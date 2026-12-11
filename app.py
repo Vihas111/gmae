@@ -2,6 +2,7 @@ import json
 import random
 import re
 import string
+from uuid import uuid4
 from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -25,7 +26,7 @@ def new_room(code, pid, name):
 
 def add_player(r, pid, name):
     r["players"][pid] = dict(name=(name.strip()[:20] or "Player"), alive=True, connected=True,
-                             word=None, ready=False, vote=None, ws=None, prompts=0)
+                             word=None, ready=False, vote=None, ws=None)
 
 
 def alive_ids(r):
@@ -54,25 +55,38 @@ def set_rounds(r, n):
     r["rounds"] = n
 
 
+MAX_PER_PLAYER = 50
+
+
 def add_prompt(r, pid, text, kind):
-    text = (text or "").strip()[:300]
+    text = (text or "").strip()[:2000]
     if not text or r["phase"] not in ("lobby", "spin", "prompts"):
         return "Can't add prompt now"
-    if kind == "yt":
-        m = YT.search(text)
-        if not m:
+    if kind == "yt":  # one paste may hold many links
+        items = list(dict.fromkeys(YT.findall(text)))
+        if not items:
             return "Not a valid YouTube link"
-        text = m.group(1)
-    elif kind != "q":
+    elif kind == "q":
+        items = [text[:300]]
+    else:
         return "Pick YouTube link or question"
-    r["prompts"].append(dict(kind=kind, text=text))
-    r["players"][pid]["prompts"] += 1
+    for t in items:
+        if any(x["kind"] == kind and x["text"] == t for x in r["prompts"]):
+            continue  # dupe
+        if sum(x["owner"] == pid for x in r["prompts"]) >= MAX_PER_PLAYER:
+            return f"Max {MAX_PER_PLAYER} each"
+        r["prompts"].append(dict(id=uuid4().hex[:8], owner=pid, kind=kind, text=t))
+
+
+def remove_prompt(r, pid, id):
+    r["prompts"] = [x for x in r["prompts"] if not (x["id"] == id and x["owner"] == pid)]
 
 
 def start_round(r):
     if r["phase"] != "prompts" or not r["prompts"]:
         return "Need at least one prompt"
-    r["current"] = r["prompts"].pop(random.randrange(len(r["prompts"])))
+    x = r["prompts"].pop(random.randrange(len(r["prompts"])))
+    r["current"] = dict(kind=x["kind"], text=x["text"])
     for v in r["players"].values():
         v.update(word=None, ready=False, vote=None)
     r["last"] = ""
@@ -170,7 +184,7 @@ def restart(r):
         return
     r.update(phase="lobby", killer=None, prompts=[], current=None, last="", winner=None, round=0)
     for v in r["players"].values():
-        v.update(alive=True, word=None, ready=False, vote=None, prompts=0)
+        v.update(alive=True, word=None, ready=False, vote=None)
 
 
 def serialize(r, me):
@@ -183,7 +197,7 @@ def serialize(r, me):
             word=v["word"] if (show_words or pid == me) else None))
     return dict(type="state", code=r["code"], you=me, phase=r["phase"], host=r["host"],
                 killer=r["killer"], spin_seq=r["spin_seq"], current=r["current"], last=r["last"],
-                winner=r["winner"], prompts=len(r["prompts"]), rounds=r["rounds"], round=r["round"], mine=r["players"][me]["prompts"],
+                winner=r["winner"], prompts=len(r["prompts"]), rounds=r["rounds"], round=r["round"], mine=[x for x in r["prompts"] if x["owner"] == me],
                 my_vote=r["players"][me]["vote"], players=players)
 
 
@@ -264,6 +278,8 @@ async def ws_endpoint(ws: WebSocket):
                     err = add_prompt(r, pid, m.get("text"), m.get("kind"))
                 elif t == "set_rounds" and is_host:
                     err = set_rounds(r, m.get("n"))
+                elif t == "remove_prompt":
+                    remove_prompt(r, pid, m.get("id"))
                 elif t == "start_round" and is_host:
                     err = start_round(r)
                 elif t == "word":

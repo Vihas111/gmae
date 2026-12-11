@@ -70,10 +70,11 @@
     </section>
 
     <section id="promptbox" class="card hide">
-      <b>Add a YouTube link or a question</b> <span class="mut">(you added <span id="mine">0</span>, <span id="total">0</span> total)</span>
+      <b>Add a YouTube link or a question</b> <span class="mut">(you added <span id="mine">0</span>, <span id="total">0</span> total). Paste several YouTube links at once if you like.</span>
       <select id="kind"><option value="yt">YouTube link</option><option value="q">Question</option></select>
-      <input id="prompt" placeholder="https://youtube.com/watch?v=..." maxlength="300">
+      <input id="prompt" placeholder="https://youtube.com/watch?v=..." maxlength="2000">
       <button id="addprompt" class="alt">Add</button>
+      <ul id="mylist"></ul>
     </section>
 
     <section id="s-prompts" class="card hide">
@@ -212,7 +213,13 @@ function render() {
   for (const x of PHASES) $('s-' + x).classList.toggle('hide', x !== ph);
   $('outbanner').classList.toggle('hide', me.alive);
   $('promptbox').classList.toggle('hide', !['lobby', 'spin', 'prompts'].includes(ph));
-  $('mine').textContent = S.mine; $('total').textContent = S.prompts;
+  $('mine').textContent = S.mine.length;
+  const ml = $('mylist'); ml.textContent = '';
+  for (const x of S.mine) {
+    const li = el('li', '', ''); li.appendChild(el('span', (x.kind === 'yt' ? 'youtu.be/' : '') + x.text, 'mut'));
+    const b = el('button', '✕', 'alt'); b.onclick = () => send({ type: 'remove_prompt', id: x.id }); li.appendChild(b); ml.appendChild(li);
+  }
+  $('total').textContent = S.prompts;
   $('spin').classList.toggle('hide', !isHost); $('lobbywait').classList.toggle('hide', isHost);
   $('toprompts').classList.toggle('hide', !isHost);
   $('startround').classList.toggle('hide', !isHost); $('promptwait').classList.toggle('hide', isHost);
