@@ -113,7 +113,7 @@
 const $ = id => document.getElementById(id);
 const PHASES = ['lobby', 'spin', 'prompts', 'guess', 'vote', 'over'];
 const pid = sessionStorage.pid || (sessionStorage.pid = crypto.randomUUID());
-let ws, S = null, session = null, shownPrompt = null, animSeq = 0, wheelTimer = null;
+let ws, S = null, session = null, shownPrompt = null, animSeq = 0, wheelTimer = null, wheelDone = true;
 
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
@@ -147,10 +147,10 @@ $('addprompt').onclick = () => {
   if (kind === 'yt' && !ytId(t)) return ($('err').textContent = 'Not a valid YouTube link');
   send({ type: 'add_prompt', text: t, kind }); $('prompt').value = '';
 };
-$('prompt').onkeydown = e => e.key === 'Enter' && $('addprompt').click();
+$('prompt').onkeydown = e => { if (e.key === 'Enter') $('addprompt').click(); };
 $('startround').onclick = () => send({ type: 'start_round' });
 $('ready').onclick = () => send({ type: 'word', word: $('word').value });
-$('word').onkeydown = e => e.key === 'Enter' && $('ready').click();
+$('word').onkeydown = e => { if (e.key === 'Enter') $('ready').click(); };
 $('forcereveal').onclick = $('forcevote').onclick = () => send({ type: 'next' });
 $('restart').onclick = () => send({ type: 'restart' });
 
@@ -176,19 +176,21 @@ function spinWheel() {
   const w = $('wheel'), idx = S.players.findIndex(p => p.id === S.killer), step = 360 / S.players.length;
   const name = S.players[idx].name;
   buildWheel();
-  clearTimeout(wheelTimer);
+  clearTimeout(wheelTimer); wheelDone = false;
   $('spinresult').textContent = '';
   w.style.transition = 'none'; w.style.transform = 'rotate(0deg)'; void w.offsetWidth;
   if (animSeq === 0 && S.phase !== 'spin') return;
   w.style.transition = 'transform 4.5s cubic-bezier(.12,.6,.1,1)';
   w.style.transform = `rotate(${360 * 6 - (idx + .5) * step}deg)`;
-  wheelTimer = setTimeout(() => { $('spinresult').textContent = name + ' is the KILLER!'; }, 4600);
+  wheelTimer = setTimeout(() => { wheelDone = true; $('spinresult').textContent = name + ' is the KILLER!'; render(); }, 4600);
 }
 
 function render() {
   $('home').classList.add('hide'); $('game').classList.remove('hide');
   const me = S.players.find(p => p.id === S.you), isHost = S.host === S.you, ph = S.phase;
   const killer = S.players.find(p => p.id === S.killer);
+  if (ph === 'spin' && S.spin_seq !== animSeq) { spinWheel(); animSeq = S.spin_seq; }
+  if (ph === 'spin' && animSeq === 0) animSeq = S.spin_seq;
   $('roomcode').textContent = S.code;
   const kb = $('killerbadge');
   kb.classList.toggle('hide', !killer || ph === 'spin');
@@ -200,7 +202,7 @@ function render() {
     const li = el('li');
     li.appendChild(el('span', p.name + (p.id === S.you ? ' (you)' : ''), p.alive ? '' : 'out'));
     if (p.id === S.host) li.appendChild(el('span', 'host', 'tag'));
-    if (p.id === S.killer) li.appendChild(el('span', 'killer', 'tag k'));
+    if (p.id === S.killer && (ph !== 'spin' || wheelDone)) li.appendChild(el('span', 'killer', 'tag k'));
     if (!p.alive) li.appendChild(el('span', 'out', 'tag'));
     if (!p.connected) li.appendChild(el('span', 'offline', 'tag'));
     if (ph === 'guess' && p.alive && p.ready) li.appendChild(el('span', 'ready', 'tag ok'));
@@ -228,8 +230,6 @@ function render() {
   $('rounds').classList.toggle('hide', !isHost); $('roundswait').classList.toggle('hide', isHost);
   $('roundswait').textContent = S.rounds; if (isHost && document.activeElement !== $('rounds')) $('rounds').value = S.rounds;
 
-  if (ph === 'spin' && S.spin_seq !== animSeq) { spinWheel(); animSeq = S.spin_seq; }
-  if (ph === 'spin' && animSeq === 0) animSeq = S.spin_seq;
 
   // current prompt
   const showPrompt = (ph === 'guess' || ph === 'vote') && S.current;
