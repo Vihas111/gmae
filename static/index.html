@@ -51,6 +51,7 @@
   <div id="game" class="hide">
     <div class="card">
       Room <b id="roomcode" class="big"></b> <span class="mut">(share this code)</span>
+      <button id="leave" class="alt" style="float:right">Leave</button>
       <div id="killerbadge" class="big hide"></div>
       <ul id="players"></ul>
     </div>
@@ -117,30 +118,43 @@
 const $ = id => document.getElementById(id);
 const PHASES = ['lobby', 'spin', 'prompts', 'guess', 'vote', 'over'];
 const pid = sessionStorage.pid || (sessionStorage.pid = crypto.randomUUID());
-let ws, S = null, session = null, shownPrompt = null, animSeq = 0, wheelTimer = null, wheelDone = true;
+let ws, S = null, session = JSON.parse(sessionStorage.session || 'null'), saved = !!session, shownPrompt = null, animSeq = 0, wheelTimer = null, wheelDone = true;
+
+function goHome(msg) {
+  S = session = null; saved = false; delete sessionStorage.session;
+  $('game').classList.add('hide'); $('home').classList.remove('hide'); $('err').textContent = msg;
+}
 
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
   ws.onopen = () => { if (session) send({ type: 'join', room: session.room, name: session.name, pid }); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.type === 'error') { $('err').textContent = m.msg; if (!S) session = null; return; }
-    $('err').textContent = '';
+    if (m.type === 'left') return goHome('');
+    if (m.type === 'error') {
+      if (m.msg === 'Room not found' || m.msg === 'Game already started' || !S) return goHome(saved ? 'Room no longer exists.' : m.msg);
+      $('err').textContent = m.msg; return;
+    }
+    $('err').textContent = ''; saved = false;
     S = m; session = { room: m.code, name: session ? session.name : '' };
+    sessionStorage.session = JSON.stringify(session);
     render();
   };
   ws.onclose = () => setTimeout(connect, 1500);
 }
 const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
 
+$('home').classList.toggle('hide', saved);  // reconnecting after refresh: skip the home flash
+$('name').value = localStorage.name || '';
+$('leave').onclick = () => { if (confirm('Leave this room?')) send({ type: 'leave' }); };
 $('create').onclick = () => {
   const name = $('name').value.trim(); if (!name) return ($('err').textContent = 'Enter your name');
-  session = { name }; send({ type: 'create', name, pid });
+  localStorage.name = name; session = { name }; send({ type: 'create', name, pid });
 };
 $('join').onclick = () => {
   const name = $('name').value.trim(), room = $('code').value.trim().toUpperCase();
   if (!name || !room) return ($('err').textContent = 'Enter name and room code');
-  session = { room, name }; send({ type: 'join', room, name, pid });
+  localStorage.name = name; session = { room, name }; send({ type: 'join', room, name, pid });
 };
 $('spin').onclick = () => send({ type: 'spin' });
 $('toprompts').onclick = () => send({ type: 'next' });

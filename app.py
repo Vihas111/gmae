@@ -1,7 +1,9 @@
+import asyncio
 import json
 import random
 import re
 import string
+import time
 from uuid import uuid4
 from pathlib import Path
 
@@ -12,6 +14,8 @@ app = FastAPI()
 HERE = Path(__file__).parent
 rooms: dict[str, dict] = {}  # ponytail: in-memory, single instance; add Redis if scaling out
 MAX_PLAYERS = 12
+GRACE = 15      # sec before a dropped player counts as gone (refresh/reconnect window)
+ROOM_TTL = 1800  # sec an empty room is kept for rejoining
 YT = re.compile(r"(?:youtube\.com/(?:watch\?(?:[^\s#]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})")
 
 
@@ -213,8 +217,42 @@ async def broadcast(r):
 
 
 def purge_empty():
-    for c in [c for c, r in rooms.items() if not any(v["connected"] for v in r["players"].values())]:
+    now = time.time()
+    for c in [c for c, r in rooms.items()
+              if not any(v["connected"] for v in r["players"].values()) and now - r.get("idle", 0) > ROOM_TTL]:
         del rooms[c]
+
+
+def pick_host(r):
+    nxt = [p for p, v in r["players"].items() if v["connected"]]
+    if nxt:
+        r["host"] = nxt[0]
+
+
+def leave(r, pid):
+    """Explicit leave. Lobby: remove player. Mid-game: keep slot, mark offline (can rejoin by code)."""
+    if r["phase"] == "lobby":
+        del r["players"][pid]
+    else:
+        r["players"][pid].update(connected=False, ws=None)
+    if r["host"] == pid:
+        pick_host(r)
+    if not any(v["connected"] for v in r["players"].values()):
+        r["idle"] = time.time()
+        if not r["players"]:
+            rooms.pop(r["code"], None)
+    advance(r)
+
+
+async def grace(r, pid):
+    await asyncio.sleep(GRACE)
+    p = r["players"].get(pid)
+    if not p or p["connected"]:
+        return
+    if r["host"] == pid:
+        pick_host(r)
+    advance(r)
+    await broadcast(r)
 
 
 @app.get("/")
@@ -290,6 +328,12 @@ async def ws_endpoint(ws: WebSocket):
                     force(r)
                 elif t == "restart" and is_host:
                     restart(r)
+                elif t == "leave":
+                    leave(r, pid)
+                    await broadcast(r)
+                    await ws.send_json(dict(type="left"))
+                    r = pid = None
+                    continue
                 if err:
                     await ws.send_json(dict(type="error", msg=err))
             await broadcast(r)
@@ -298,9 +342,6 @@ async def ws_endpoint(ws: WebSocket):
     finally:
         if r and pid in r["players"] and r["players"][pid]["ws"] is ws:
             r["players"][pid]["connected"] = False
-            if r["host"] == pid:
-                nxt = [p for p, v in r["players"].items() if v["connected"]]
-                if nxt:
-                    r["host"] = nxt[0]
-            advance(r)
+            r["idle"] = time.time()
             await broadcast(r)
+            asyncio.create_task(grace(r, pid))  # host handoff + round advance only if they stay gone
