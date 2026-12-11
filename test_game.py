@@ -34,7 +34,7 @@ def test():
     assert r["phase"] == "over" and r["winner"] == "survivors"
 
     # rounds limit ends game even with prompts left
-    restart(r); assert set_rounds(r, 0)  # rejected
+    restart(r); assert set_rounds(r, 0) and set_rounds(r, True) and set_rounds(r, "3")  # rejected
     set_rounds(r, 1); r["killer"] = "a"; r["phase"] = "prompts"
     add_prompt(r, "b", "q", "q"); add_prompt(r, "b", "q2", "q"); start_round(r)
     for p, w in [("a", "x"), ("b", "y"), ("c", "z"), ("d", "w")]:
