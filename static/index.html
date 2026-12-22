@@ -14,16 +14,16 @@
     --red: #e5384f; --red2: #ff5a70; --redbg: rgba(229,56,79,.14);
     --ok: #3ecf8e; --okbg: rgba(62,207,142,.14); --warn: #f5b74a;
     --radius: 14px; --shadow: 0 10px 30px rgba(0,0,0,.35);
-    --ws: min(80vw, 320px);
+    --ws: min(80vw, 320px, 58vh);  /* wheel size; the vh cap keeps it on screen on a landscape phone */
   }
   * { box-sizing: border-box; }
-  html { -webkit-text-size-adjust: 100%; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 12px; }
   body {
-    margin: 0; min-height: 100vh; color: var(--fg);
+    margin: 0; min-height: 100vh; min-height: 100dvh; color: var(--fg);
     font: 16px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background: radial-gradient(1200px 600px at 50% -200px, #2a1622 0%, transparent 70%), var(--bg);
   }
-  main { max-width: 980px; margin: 0 auto; padding: 12px 16px calc(32px + env(safe-area-inset-bottom)); }
+  main { max-width: 980px; margin: 0 auto; padding: 12px 16px calc(32px + env(safe-area-inset-bottom)); overflow-x: clip; }  /* clip, not hidden: hidden would break the sticky sidebar */
   .hide { display: none !important; }
   h1, h2, h3 { margin: 0; line-height: 1.2; }
   h2 { font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
@@ -58,7 +58,7 @@
     background: var(--bg); color: var(--fg); font: inherit; font-size: 16px;
     transition: border-color .15s, box-shadow .15s;
   }
-  textarea { resize: vertical; min-height: 48px; }
+  textarea { resize: vertical; min-height: 48px; max-height: 180px; field-sizing: content; }
   input:focus, textarea:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 3px var(--redbg); }
   input:disabled { opacity: .6; }
   .row { display: flex; gap: 8px; align-items: stretch; }
@@ -99,21 +99,37 @@
 
   /* progress bar */
   .phasebar { display: flex; gap: 4px; margin: 4px 0 14px; padding: 0; }
-  .phasebar li { flex: 1; list-style: none; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); text-align: center; }
+  .phasebar li { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: clip; list-style: none; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); text-align: center; }
   .phasebar li::before { content: ""; display: block; height: 4px; border-radius: 4px; background: var(--line); margin-bottom: 6px; transition: background .3s; }
   .phasebar li.done { color: var(--mut); }
   .phasebar li.done::before { background: #6b3341; }
   .phasebar li.now { color: var(--fg); }
   .phasebar li.now::before { background: var(--red); box-shadow: 0 0 10px rgba(229,56,79,.6); }
+  @media (max-width: 559px) {  /* six labels don't fit a phone: show only the current one */
+    .phasebar li:not(.now) { color: transparent; }
+    .phasebar li.now { flex: 2.4; }
+  }
 
   /* layout */
   .layout { display: grid; gap: 14px; grid-template-columns: 1fr; }
   .stage { display: grid; gap: 14px; align-content: start; min-width: 0; }
   @media (min-width: 820px) {
     .layout { grid-template-columns: 290px 1fr; align-items: start; }
-    .players { position: sticky; top: 12px; }
+    /* the sidebar stays in view, and scrolls on its own if 12 players don't fit */
+    .players { position: sticky; top: 12px; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
   }
-  @media (max-width: 819px) { .players { order: 2; } }
+  @media (max-width: 819px) {
+    /* on a phone the round comes first and the roster below it; in the lobby the roster is the point */
+    .players { order: 2; }
+    #game[data-phase="lobby"] .players { order: 0; }
+    .pl { padding: 6px 8px; }
+    .av { width: 30px; height: 30px; font-size: 14px; }
+    .card { padding: 16px 14px; }
+    .banner { font-size: 14px; padding: 10px 14px; }
+  }
+  /* while voting, the reveal and the votes go first and the clip moves below them */
+  #game[data-phase="vote"] #promptview { order: 1; }
+  #game[data-phase="vote"] #promptview .question { font-size: 18px; padding: 8px 4px 0; }
 
   /* players */
   .players header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
@@ -175,7 +191,7 @@
   .seg button { background: transparent; color: var(--mut); padding: 8px 14px; font-size: 14px; border-radius: 8px; }
   .seg button:hover { background: transparent; color: var(--fg); }
   .seg button[aria-pressed="true"] { background: var(--card2); color: var(--fg); }
-  .mylist { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
+  .mylist { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow-y: auto; overscroll-behavior: contain; }
   .mylist li { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; background: var(--bg2); border-radius: 10px; }
   .mylist img { width: 64px; height: 36px; object-fit: cover; border-radius: 6px; flex: none; background: var(--card2); }
   .mylist .qicon { width: 64px; height: 36px; border-radius: 6px; flex: none; display: grid; place-items: center; background: var(--card2); color: var(--mut); font-weight: 900; font-size: 18px; }
@@ -184,8 +200,9 @@
   .count { display: inline-block; min-width: 1.6em; padding: 1px 8px; border-radius: 99px; background: var(--card2); font-weight: 800; text-align: center; color: var(--fg); }
 
   /* prompt view */
-  .promptview iframe { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 10px; background: #000; display: block; }
-  .question { font-size: clamp(22px, 4.5vw, 32px); font-weight: 800; text-align: center; padding: 18px 6px; line-height: 1.25; margin: 0; }
+  /* capped by height too, so on a laptop the word box under the clip stays on screen */
+  .promptview iframe { width: min(100%, calc(52vh * 16 / 9)); aspect-ratio: 16/9; margin: 0 auto; border: 0; border-radius: 10px; background: #000; display: block; }
+  .question { font-size: clamp(22px, 4.5vw, 32px); font-weight: 800; text-align: center; padding: 18px 6px; line-height: 1.25; margin: 0; overflow-wrap: anywhere; }
   .question:empty { display: none; }
   .eyebrow { font-size: 12px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--red2); }
 
@@ -197,7 +214,11 @@
   .hint { min-height: 1.3em; font-size: 14px; color: var(--warn); margin-top: 6px !important; }
 
   /* reveal + vote */
-  .reveal { font-size: 18px; font-weight: 700; }
+  .reveal { font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+  .results { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+  .results li { padding: 10px 12px; border-radius: 10px; background: var(--bg2); font-weight: 650; overflow-wrap: anywhere; }
+  .results li.bad { border-left: 3px solid var(--red); }
+  .results li.calm { border-left: 3px solid var(--line); color: var(--mut); }
   .words { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
   .wcard { padding: 10px 12px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); }
   .wcard .who { font-size: 12px; color: var(--mut); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -320,7 +341,7 @@
         <section id="s-prompts" class="card stack hide">
           <div class="eyebrow" id="roundlabel"></div>
           <h2 id="promptshead">Get ready</h2>
-          <p id="lastresult" class="reveal hide"></p>
+          <ul id="lastresult" class="results hide"></ul>
           <p class="mut" id="poolinfo"></p>
           <div class="actions">
             <button id="startround" class="big">Start round</button>
@@ -353,7 +374,7 @@
 
         <section id="s-vote" class="card stack hide">
           <h2>The reveal</h2>
-          <p id="reveal" class="reveal"></p>
+          <ul id="reveal" class="results"></ul>
           <div id="words" class="words"></div>
           <h3 style="margin-top:22px">Vote out a word that doesn't fit</h3>
           <p class="mut small" style="margin-top:4px">A player needs more than half the votes to go. You can't vote for yourself or the killer.</p>
@@ -368,7 +389,7 @@
         <section id="s-over" class="card over hide">
           <div class="trophy" id="trophy" aria-hidden="true"></div>
           <h2 id="winner"></h2>
-          <p id="overlast" class="mut"></p>
+          <ul id="overlast" class="results" style="text-align:left; max-width:520px; margin:12px auto"></ul>
           <div id="finalwords" class="words" style="margin:18px 0; text-align:left"></div>
           <div class="actions" style="justify-content:center">
             <button id="restart" class="big hide">Play again</button>
@@ -435,6 +456,19 @@ function toast(msg, type) {
   t.textContent = msg; t.className = 'toast show' + (type ? ' ' + type : '');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
 }
+
+// The server sends one sentence per step ("Out for matching..." then "Vote: ..."); show them as separate lines.
+function results(box, text) {
+  box.textContent = '';
+  for (const line of (text || '').split(/ (?=Vote:)/).map(t => t.trim()).filter(Boolean)) {
+    const calm = /^Nobody matched|nobody voted out/.test(line);
+    box.appendChild(el('li', line, calm ? 'calm' : 'bad'));
+  }
+  return box.children.length;
+}
+
+// Lists are rebuilt on every update; keep their own scroll position so they don't jump back to the top.
+function keepScroll(node, fn) { const y = node.scrollTop; fn(); node.scrollTop = y; }
 
 function goHome(msg) {
   S = session = null; saved = false; animSeq = 0; lastPhase = null; delete sessionStorage.session;
@@ -647,6 +681,7 @@ function render() {
   if (startSpin) wheelDone = false;
 
   $('home').classList.add('hide'); $('game').classList.remove('hide'); $('roombar').classList.remove('hide');
+  $('game').dataset.phase = ph;  // CSS uses this to reorder the screen per phase
   $('roomcode').textContent = S.code;
   document.title = `Killer · ${S.code}`;
 
@@ -660,8 +695,8 @@ function render() {
   });
 
   // players
-  const ul = $('players'); ul.textContent = '';
-  S.players.forEach((p, i) => ul.appendChild(playerItem(p, i, ph)));
+  const ul = $('players');
+  keepScroll(ul.closest('.players'), () => { ul.textContent = ''; S.players.forEach((p, i) => ul.appendChild(playerItem(p, i, ph))); });
   $('pcount').textContent = ph === 'lobby' ? `${S.players.length}/${MAX_PLAYERS}`
     : `${S.players.filter(p => p.alive).length} alive`;
 
@@ -706,7 +741,7 @@ function render() {
   // prompt pool
   $('promptbox').classList.toggle('hide', !['lobby', 'spin', 'prompts'].includes(ph));
   $('mine').textContent = S.mine.length; $('total').textContent = S.prompts;
-  const ml = $('mylist'); ml.textContent = '';
+  const ml = $('mylist'), mlTop = ml.scrollTop; ml.textContent = '';
   for (const x of S.mine) {
     const li = el('li');
     if (x.kind === 'yt') {
@@ -717,12 +752,13 @@ function render() {
     b.onclick = () => send({ type: 'remove_prompt', id: x.id });
     li.appendChild(b); ml.appendChild(li);
   }
+  ml.scrollTop = mlTop;
 
   // between rounds
   if (ph === 'prompts') {
     $('roundlabel').textContent = S.round ? `Round ${S.round} of ${S.rounds} done` : plural(S.rounds, 'round') + ' to play';
     $('promptshead').textContent = S.round ? 'Next round' : 'Fill the prompt pool';
-    $('lastresult').textContent = S.last; $('lastresult').classList.toggle('hide', !S.last);
+    $('lastresult').classList.toggle('hide', !results($('lastresult'), S.last));
     $('poolinfo').textContent = S.prompts ? plural(S.prompts, 'prompt') + ' in the pool.'
       : 'The pool is empty. Add at least one prompt below to start.';
     $('startround').classList.toggle('hide', !isHost); $('promptwait').classList.toggle('hide', isHost);
@@ -757,7 +793,7 @@ function render() {
     $('lockedin').classList.toggle('hide', !me.ready);
     $('mylocked').textContent = me.word || '';
     $('word').disabled = $('ready').disabled = !can;
-    if (phaseChanged && can && matchMedia('(pointer: fine)').matches) $('word').focus();
+    if (phaseChanged && can && matchMedia('(pointer: fine)').matches) $('word').focus({ preventScroll: true });
     const done = active.filter(p => p.ready).length, left = active.length - done;
     $('guessmeter').style.width = (active.length ? 100 * done / active.length : 0) + '%';
     $('guessnote').textContent = me.ready && left ? `Waiting for ${left} more…` : `${done} of ${active.length} locked in.`;
@@ -766,7 +802,7 @@ function render() {
 
   // vote
   if (ph === 'vote') {
-    $('reveal').textContent = S.last;
+    results($('reveal'), S.last);
     wordCards($('words'));
     const box = $('votes'); box.textContent = '';
     const voteBtn = (target, cls, ...kids) => {
@@ -794,12 +830,17 @@ function render() {
     $('trophy').textContent = kWin ? '🔪' : '🏆';
     const mine = kWin && amKiller ? ' You won!' : !kWin && !amKiller && me.alive ? ' You survived!' : '';
     $('winner').textContent = (kWin ? 'The killer wins.' : 'Survivors win.') + mine;
-    $('overlast').textContent = S.last;
+    results($('overlast'), S.last);
     wordCards($('finalwords'));
     $('finalwords').classList.toggle('hide', !S.players.some(p => p.word));
     $('restart').classList.toggle('hide', !isHost); $('overwait').classList.toggle('hide', isHost);
   }
 
+  // New phase: if you were scrolled down (say, at the vote buttons), bring the new screen into view.
+  if (phaseChanged && lastPhase !== null) {
+    const top = $('phasebar').getBoundingClientRect().top + window.scrollY;
+    if (window.scrollY > top + 4) window.scrollTo({ top, behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
   lastPhase = ph;
 }
 
