@@ -22,6 +22,26 @@ pip install -r requirements.txt
 uvicorn app:app --reload
 ```
 
+The built client is committed in `static/`, so the server runs without Node.
+
+## Working on the client
+
+The client is a React app in `web/`, built with Vite into `static/`.
+
+```bash
+cd web
+npm install
+npm run dev     # http://localhost:5173, proxies /ws to uvicorn on :8000
+npm run build   # writes static/index.html and static/assets/, commit both
+```
+
+Animated pieces come from [React Bits](https://reactbits.dev) and live in `web/src/reactbits/`
+(MIT + Commons Clause, see the LICENSE there): the DarkVeil background, GlitchText logo,
+SplitFlapText room code, DecryptedText killer reveal, BlurText, CountUp, ShinyText,
+GradientText, SpotlightCard panels, StarBorder buttons, HoldButton (hold to leave),
+StatusMark and ClickSpark. "Effects off" in the top bar stops the background and sparks,
+and they also rest when the system asks for reduced motion.
+
 Open http://localhost:8000 in a few browser tabs (or on phones on the same network, using
 your machine's LAN address).
 
@@ -38,5 +58,6 @@ whole games without a server.
 
 - `app.py`: FastAPI app. Game rules at the top (no I/O), WebSocket handling at the bottom.
   Rooms live in memory, so run a single instance.
-- `static/index.html`: the whole client (HTML, CSS and JS in one file, no build step).
+- `web/`: the React client source. `web/src/screens/` has one file per game phase.
+- `static/`: the built client that the server serves (generated, don't edit by hand).
 - `render.yaml`: one-click deploy on Render.
