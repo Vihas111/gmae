@@ -9,6 +9,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 app = FastAPI()
 HERE = Path(__file__).parent
@@ -258,6 +259,10 @@ async def grace(r, pid):
 @app.get("/")
 def index():
     return FileResponse(HERE / "static" / "index.html", headers={"Cache-Control": "no-cache"})
+
+
+# The client is built from web/ into static/ (see README); its hashed JS, CSS and fonts live in static/assets.
+app.mount("/assets", StaticFiles(directory=HERE / "static" / "assets", check_dir=False), name="assets")
 
 
 @app.get("/healthz")
